@@ -3,7 +3,7 @@ import { User as FirebaseUser, onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { loginWithGoogle, logoutUser } from '../lib/firebaseService';
 
-export const ADMIN_EMAIL = 'safrim629@gmail.com';
+export const ADMIN_EMAILS = ['safrim629@gmail.com', 'narihassan988@gmail.com'] as const;
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -35,7 +35,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const isAdmin = Boolean(
-    user?.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+    user?.email &&
+      user.emailVerified &&
+      (ADMIN_EMAILS as readonly string[]).includes(user.email.toLowerCase())
   );
 
   const login = async () => {

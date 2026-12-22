@@ -149,7 +149,7 @@ export const Footer: React.FC<FooterProps> = ({
                 {t('footer.cashOnDelivery')}
               </span>
               <span className="px-2 py-1 bg-[#141414] rounded font-mono text-[10px] text-white font-bold border border-[#222]">
-                CMI / VISA / MASTERCARD
+                COD ONLY • MOROCCO
               </span>
             </div>
           </div>

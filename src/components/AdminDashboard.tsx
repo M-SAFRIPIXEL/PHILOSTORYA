@@ -17,7 +17,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { Product, Order, CartItem } from '../types';
-import { useAuth, ADMIN_EMAIL } from '../context/AuthContext';
+import { useAuth, ADMIN_EMAILS } from '../context/AuthContext';
 import {
   fetchAllOrdersAdmin,
   updateOrderStatusAdmin,
@@ -25,6 +25,7 @@ import {
   fetchAllSubscribersAdmin,
   DBSubscriber,
   deleteReviewAdmin,
+  updateReviewStatusAdmin,
   fetchAllReviews,
   DBReview,
   fetchStoreSettings,
@@ -97,7 +98,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         await Promise.all([
           fetchAllOrdersAdmin().catch(() => []),
           fetchAllSubscribersAdmin().catch(() => []),
-          fetchAllReviews().catch(() => []),
+          fetchAllReviews(true).catch(() => []),
           fetchAllPromoCodes().catch(() => []),
           fetchStoreSettings().catch(() => null),
         ]);
@@ -208,6 +209,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     notify('تم حفظ إعدادات المتجر والشريط الإخباري بنجاح!');
   };
 
+  const handleUpdateReviewStatus = async (
+    reviewId: string,
+    status: 'pending' | 'approved' | 'rejected'
+  ) => {
+    try {
+      await updateReviewStatusAdmin(reviewId, status);
+      setReviews((prev) => prev.map((r) => (r.id === reviewId ? { ...r, status } : r)));
+      notify(status === 'approved' ? 'تم قبول التقييم ونشره' : 'تم تحديث حالة التقييم');
+    } catch (e) {
+      console.error(e);
+      notify('فشل تحديث حالة التقييم');
+    }
+  };
+
   const handleDeleteReview = async (reviewId: string) => {
     if (!window.confirm('هل تريد حذف هذا التقييم؟')) return;
     try {
@@ -265,7 +280,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </p>
           <div className="p-3 bg-[#1A1A1A] rounded-xl border border-[#333] mb-6 flex items-center justify-center gap-2 text-xs font-mono text-[#CCFF00]">
             <ShieldCheck className="w-4 h-4 text-[#CCFF00]" />
-            <span className="font-bold">{ADMIN_EMAIL}</span>
+            <span className="font-bold">{ADMIN_EMAILS.join(' / ')}</span>
           </div>
           {user ? (
             <div className="space-y-4">
@@ -278,7 +293,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 className="w-full py-3 bg-[#222] hover:bg-[#333] text-white font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"
               >
                 <LogOut className="w-4 h-4" />
-                <span>تسجيل الخروج والتبديل لحساب {ADMIN_EMAIL}</span>
+                <span>تسجيل الخروج والتبديل لأحد حسابات المشرف</span>
               </button>
             </div>
           ) : (
@@ -437,7 +452,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           )}
           {activeTab === 'reviews' && (
-            <ReviewsTab reviews={reviews} onDeleteReview={handleDeleteReview} />
+            <ReviewsTab
+              reviews={reviews}
+              onUpdateStatus={handleUpdateReviewStatus}
+              onDeleteReview={handleDeleteReview}
+            />
           )}
           {activeTab === 'subscribers' && (
             <SubscribersTab

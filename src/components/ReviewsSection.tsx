@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Star, CheckCircle, Quote, Plus, X, MessageSquare, Send } from 'lucide-react';
+import { Star, Quote, Plus, X, MessageSquare, Send } from 'lucide-react';
 import { CUSTOMER_REVIEWS, MOROCCAN_CITIES } from '../data/products';
 import { GraffitiCrown } from './GraffitiEmblems';
 import { useAuth } from '../context/AuthContext';
@@ -16,10 +16,11 @@ export const ReviewsSection: React.FC = () => {
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState<string>('');
   const [arabicComment, setArabicComment] = useState<string>('');
-  const [productPurchased, setProductPurchased] = useState<string>('Casablanca Heavyweight 500GSM Hoodie');
+  const [productPurchased, setProductPurchased] = useState<string>('PHILOSTORYA 250GSM Oversized Tee');
   const [fitFeedback, setFitFeedback] = useState<string>('Perfect Boxy Fit');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -35,6 +36,17 @@ export const ReviewsSection: React.FC = () => {
     load();
   }, []);
 
+  const formatReviewDate = (value: string | undefined): string => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString(lang === 'ar' ? 'ar-MA' : 'en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
   const handleOpenModal = () => {
     if (user?.displayName && !authorName) {
       setAuthorName(user.displayName);
@@ -44,6 +56,7 @@ export const ReviewsSection: React.FC = () => {
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     if (!authorName.trim() || !comment.trim()) return;
 
     setSubmitting(true);
@@ -51,31 +64,33 @@ export const ReviewsSection: React.FC = () => {
       const newReview: DBReview = {
         id: `rev_${Date.now()}`,
         userId: user?.uid || 'guest',
-        author: authorName,
+        author: authorName.trim(),
         city: cityName,
         rating,
-        comment,
+        comment: comment.trim(),
         ...(arabicComment.trim() ? { arabicComment: arabicComment.trim() } : {}),
-        productPurchased,
+        productPurchased: productPurchased.trim(),
         fitFeedback,
-        createdAt: new Date().toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }),
+        status: 'pending',
+        createdAt: new Date().toISOString(),
       };
 
       await addCustomerReview(newReview);
-      setReviews((prev) => [newReview, ...prev]);
       setSuccessMsg(t('reviews.form.success'));
       setTimeout(() => {
         setIsModalOpen(false);
         setSuccessMsg(null);
+        setSubmitError(null);
         setComment('');
         setArabicComment('');
-      }, 1500);
+      }, 1800);
     } catch (err) {
       console.error('Error saving review to Firestore:', err);
+      setSubmitError(
+        lang === 'ar'
+          ? 'تعذر إرسال التقييم. يرجى المحاولة مرة أخرى.'
+          : 'Could not submit your review. Please try again.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -129,7 +144,7 @@ export const ReviewsSection: React.FC = () => {
                     ))}
                   </div>
                   <span className="text-[10px] font-black text-black bg-[#CCFF00] px-2 py-0.5 rounded uppercase font-kvant flex items-center gap-1">
-                    <CheckCircle className="w-3 h-3" /> Verified
+                    Customer Review
                   </span>
                 </div>
 
@@ -152,7 +167,7 @@ export const ReviewsSection: React.FC = () => {
                     {rev.author}
                   </span>
                   <span className="text-[11px] text-[#CCFF00] font-mono block">
-                    {rev.city} • {rev.date || rev.createdAt}
+                    {rev.city} • {formatReviewDate(rev.date || rev.createdAt)}
                   </span>
                   <span className="text-[10px] text-white/40 block mt-0.5">
                     Ordered: {rev.productPurchased}
@@ -273,10 +288,16 @@ export const ReviewsSection: React.FC = () => {
                     />
                   </div>
 
+                  {submitError && (
+                    <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-red-300 text-center">
+                      {submitError}
+                    </div>
+                  )}
+
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full py-3.5 bg-[#CCFF00] hover:bg-[#B8E600] text-black font-black uppercase text-sm rounded-xl transition shadow-lg flex items-center justify-center gap-2 cursor-pointer font-kvant mt-4"
+                    className="w-full py-3.5 bg-[#CCFF00] hover:bg-[#B8E600] text-black font-black uppercase text-sm rounded-xl transition shadow-xl flex items-center justify-center gap-2 cursor-pointer font-kvant mt-4"
                   >
                     {submitting ? t('reviews.form.posting') : t('reviews.form.submit')}
                     <Send className="w-4 h-4" />

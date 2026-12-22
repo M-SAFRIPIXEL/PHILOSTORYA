@@ -2,10 +2,8 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   ShieldCheck,
-  CreditCard,
   Banknote,
   CheckCircle2,
-  Lock,
   ArrowRight,
   Phone,
   User,
@@ -46,11 +44,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [selectedCityName, setSelectedCityName] = useState<string>('Casablanca');
   const [address, setAddress] = useState<string>('');
   const [deliveryNotes, setDeliveryNotes] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'card'>('cod');
-  const [cardNumber, setCardNumber] = useState<string>('');
-  const [cardExpiry, setCardExpiry] = useState<string>('');
-  const [cardCvv, setCardCvv] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
   const [copiedTracking, setCopiedTracking] = useState<boolean>(false);
 
@@ -71,32 +66,40 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const shippingFee = isFreeShipping ? 0 : currentCity.shippingFeeMAD;
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
 
+  const generateTrackingCode = (cityName: string): string => {
+    const cityPrefix = cityName.replace(/[^A-Za-z]/g, '').substring(0, 3).toUpperCase() || 'MAR';
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const suffix = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+    return `PHILO-${cityPrefix}-${suffix}`;
+  };
+
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     if (!fullName.trim() || !phone.trim() || !address.trim()) {
-      alert(lang === 'ar' ? 'يرجى إدخال الاسم، رقم الهاتف، وعنوان التوصيل في المغرب.' : 'Please fill out your name, phone number, and delivery address in Morocco.');
+      setSubmitError(lang === 'ar' ? 'يرجى إدخال الاسم، رقم الهاتف، وعنوان التوصيل في المغرب.' : 'Please fill out your name, phone number, and delivery address in Morocco.');
       return;
     }
 
     setIsSubmitting(true);
 
     try {
-      const randomDigits = Math.floor(1000 + Math.random() * 9000);
-      const cityPrefix = selectedCityName.substring(0, 3).toUpperCase();
-      const trackingCode = `PHILO-${cityPrefix}-${randomDigits}`;
+      const trackingCode = generateTrackingCode(selectedCityName);
 
       const newOrder: Order = {
         id: `ord_${Date.now()}`,
         trackingNumber: trackingCode,
         items: [...items],
         shippingDetails: {
-          fullName,
-          phone,
+          fullName: fullName.trim(),
+          phone: phone.trim(),
           city: selectedCityName,
-          address,
+          address: address.trim(),
           ...(deliveryNotes.trim() ? { deliveryNotes: deliveryNotes.trim() } : {}),
         },
-        paymentMethod,
+        paymentMethod: 'cod',
         subtotalMAD: subtotal,
         shippingFeeMAD: shippingFee,
         discountMAD: discountAmount,
@@ -104,16 +107,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         ...(promoCode.trim() ? { promoCodeApplied: promoCode.trim() } : {}),
         status: 'confirmed',
         estimatedDelivery: currentCity.shippingDays,
-        createdAt: new Date().toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
+        createdAt: new Date().toISOString(),
       };
 
-      // Save order to Firestore
+      // Save order + public PII-free tracking projection atomically.
       await createOrderInFirestore(newOrder, user?.uid);
 
       // Trigger Confetti
@@ -133,6 +130,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       onClearCart();
     } catch (err) {
       console.error('Error placing order in Firestore:', err);
+      setSubmitError(
+        lang === 'ar'
+          ? 'تعذر إرسال الطلب. يرجى المحاولة مرة أخرى أو التواصل عبر واتساب.'
+          : 'Could not place the order. Please try again or contact us on WhatsApp.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -236,9 +238,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <div>
                     <span className="text-white/50 block">{t('checkout.paymentLabel')}</span>
                     <span className="font-bold text-[#CCFF00]">
-                      {completedOrder.paymentMethod === 'cod'
-                        ? t('checkout.codTitle')
-                        : t('checkout.cardTitle')}
+                      {t('checkout.codTitle')}
                     </span>
                   </div>
                   <div>
@@ -376,107 +376,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <Banknote className="w-4 h-4" /> {t('checkout.step2')}
                 </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Cash on delivery */}
-                  <label
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer flex items-center gap-3 transition touch-manipulation min-h-[64px] ${
-                      paymentMethod === 'cod'
-                        ? 'border-[#CCFF00] bg-[#1A1A1A] ring-1 ring-[#CCFF00]/40'
-                        : 'border-[#262626] bg-[#141414] hover:bg-[#181818]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      checked={paymentMethod === 'cod'}
-                      onChange={() => setPaymentMethod('cod')}
-                      className="accent-[#CCFF00] w-4 h-4"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <Banknote className="w-4 h-4 text-[#CCFF00]" />
-                        <span className="text-xs font-black text-white">{t('checkout.codTitle')}</span>
-                      </div>
-                      <span className="text-[10px] text-white/50 block mt-0.5">
-                        {t('checkout.codDesc')}
-                      </span>
-                    </div>
-                  </label>
-
-                  {/* Credit Card / CMI */}
-                  <label
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer flex items-center gap-3 transition touch-manipulation min-h-[64px] ${
-                      paymentMethod === 'card'
-                        ? 'border-[#CCFF00] bg-[#1A1A1A] ring-1 ring-[#CCFF00]/40'
-                        : 'border-[#262626] bg-[#141414] hover:bg-[#181818]'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      checked={paymentMethod === 'card'}
-                      onChange={() => setPaymentMethod('card')}
-                      className="accent-[#CCFF00] w-4 h-4"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-[#CCFF00]" />
-                        <span className="text-xs font-black text-white">{t('checkout.cardTitle')}</span>
-                      </div>
-                      <span className="text-[10px] text-white/50 block mt-0.5">
-                        {t('checkout.cardDesc')}
-                      </span>
-                    </div>
-                  </label>
-                </div>
-
-                {/* Card Inputs if Card chosen */}
-                {paymentMethod === 'card' && (
-                  <div className="p-4 bg-[#181818] rounded-2xl border border-[#2A2A2A] space-y-3 animate-fade-in">
-                    <div className="flex items-center gap-2 text-xs font-black text-[#CCFF00]">
-                      <Lock className="w-3.5 h-3.5" /> 256-bit SSL Secure CMI Gateway
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-bold text-white/60 block mb-1">
-                        Card Number
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="XXXX XXXX XXXX XXXX"
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(e.target.value)}
-                        className="w-full p-2.5 text-xs bg-[#121212] border border-[#2A2A2A] rounded-lg text-white font-mono"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[11px] font-bold text-white/60 block mb-1">
-                          Expiry (MM/YY)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="MM/YY"
-                          value={cardExpiry}
-                          onChange={(e) => setCardExpiry(e.target.value)}
-                          className="w-full p-2.5 text-xs bg-[#121212] border border-[#2A2A2A] rounded-lg text-white font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-bold text-white/60 block mb-1">
-                          CVV
-                        </label>
-                        <input
-                          type="password"
-                          placeholder="123"
-                          maxLength={4}
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value)}
-                          className="w-full p-2.5 text-xs bg-[#121212] border border-[#2A2A2A] rounded-lg text-white font-mono"
-                        />
-                      </div>
-                    </div>
+                <div className="p-3.5 rounded-2xl border-2 border-[#CCFF00] bg-[#1A1A1A] ring-1 ring-[#CCFF00]/40 flex items-center gap-3 min-h-[64px]">
+                  <Banknote className="w-5 h-5 text-[#CCFF00] shrink-0" />
+                  <div className="flex-1">
+                    <span className="text-xs font-black text-white">{t('checkout.codTitle')}</span>
+                    <span className="text-[10px] text-white/50 block mt-0.5">
+                      {t('checkout.codDesc')}
+                    </span>
                   </div>
-                )}
+                  <CheckCircle2 className="w-4 h-4 text-[#CCFF00] shrink-0" />
+                </div>
               </div>
 
               {/* Step 3: Order Breakdown */}
@@ -487,7 +396,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-[#CCFF00] font-bold">
-                    <span>{t('cart.voucher')} ({promoCode || '10%'})</span>
+                    <span>{t('cart.voucher')} ({promoCode})</span>
                     <span className="font-mono">-{discountAmount} {t('currency.mad')}</span>
                   </div>
                 )}
@@ -503,6 +412,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
               </div>
 
+              {submitError && (
+                <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-red-300 text-xs text-center">
+                  {submitError}
+                </div>
+              )}
+
               {/* Submit CTA */}
               <button
                 type="submit"
@@ -515,7 +430,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <>
                     <span>
                       {t('checkout.confirmBtn')} ({total} {t('currency.mad')} •{' '}
-                      {paymentMethod === 'cod' ? t('checkout.codTitle') : 'Online'})
+                      {t('checkout.codTitle')})
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </>

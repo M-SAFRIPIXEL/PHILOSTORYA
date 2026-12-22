@@ -11,6 +11,7 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   signInWithPopup,
@@ -25,7 +26,7 @@ import {
   sanitizeForFirestore,
   OperationType,
 } from './firebase';
-import { CartItem, Order, Product } from '../types';
+import { CartItem, Order, OrderTracking, Product } from '../types';
 
 export interface DBUser {
   id: string;
@@ -67,6 +68,7 @@ export interface DBReview {
   arabicComment?: string;
   productPurchased: string;
   fitFeedback?: string;
+  status?: 'pending' | 'approved' | 'rejected';
   createdAt: string;
 }
 
@@ -106,17 +108,44 @@ export async function logoutUser() {
   }
 }
 
-// Save Order to Firestore
+function buildTrackingPayload(order: Order): OrderTracking {
+  return {
+    id: order.trackingNumber,
+    orderId: order.id,
+    trackingNumber: order.trackingNumber,
+    status: order.status,
+    estimatedDelivery: order.estimatedDelivery,
+    createdAt: order.createdAt,
+    totalMAD: order.totalMAD,
+    paymentMethod: order.paymentMethod,
+    itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    items: order.items.map((item) => ({
+      name: item.product.name,
+      arabicName: item.product.arabicName,
+      quantity: item.quantity,
+      priceMAD: item.product.priceMAD,
+    })),
+  };
+}
+
+// Save Order + its public PII-free tracking projection atomically.
 export async function createOrderInFirestore(order: Order, userId?: string): Promise<void> {
   const path = `orders/${order.id}`;
   try {
     const orderDocRef = doc(db, 'orders', order.id);
+    const trackingDocRef = doc(db, 'order_tracking', order.trackingNumber);
+    const createdAt = order.createdAt || new Date().toISOString();
     const orderPayload = sanitizeForFirestore({
       ...order,
       userId: userId || 'guest',
-      createdAt: order.createdAt || new Date().toISOString(),
+      createdAt,
     });
-    await setDoc(orderDocRef, orderPayload);
+    const trackingPayload = sanitizeForFirestore(buildTrackingPayload({ ...order, createdAt }));
+
+    const batch = writeBatch(db);
+    batch.set(orderDocRef, orderPayload);
+    batch.set(trackingDocRef, trackingPayload);
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -138,25 +167,14 @@ export async function fetchUserOrders(userId: string): Promise<Order[]> {
   }
 }
 
-// Track single order by tracking number or order ID
-export async function trackOrderById(orderIdOrTracking: string): Promise<Order | null> {
-  const path = `orders/${orderIdOrTracking}`;
+// Track an order using the public, PII-free projection keyed by tracking number.
+export async function trackOrderByTrackingNumber(trackingNumber: string): Promise<OrderTracking | null> {
+  const normalized = trackingNumber.trim().toUpperCase();
+  if (!normalized) return null;
+  const path = `order_tracking/${normalized}`;
   try {
-    // Check direct doc ID
-    const directDoc = await getDoc(doc(db, 'orders', orderIdOrTracking));
-    if (directDoc.exists()) {
-      return directDoc.data() as Order;
-    }
-    // Search by tracking number
-    const q = query(
-      collection(db, 'orders'),
-      where('trackingNumber', '==', orderIdOrTracking)
-    );
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      return snap.docs[0].data() as Order;
-    }
-    return null;
+    const snap = await getDoc(doc(db, 'order_tracking', normalized));
+    return snap.exists() ? (snap.data() as OrderTracking) : null;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
@@ -226,10 +244,25 @@ export async function fetchUserWishlist(userId: string): Promise<string[] | null
   }
 }
 
+async function hashEmailToSubscriberId(email: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email));
+  const bytes = new Uint8Array(digest);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  const base64url = btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+  return `sub_${base64url}`;
+}
+
 // Subscribe to VIP Newsletter
 export async function subscribeToNewsletter(email: string): Promise<void> {
   const normalizedEmail = email.trim().toLowerCase();
-  const docId = btoa(normalizedEmail).replace(/=/g, '');
+  // Deterministic hash keeps subscriber IDs short, URL-safe, and free of raw emails.
+  const docId = await hashEmailToSubscriberId(normalizedEmail);
   const path = `newsletter_subscribers/${docId}`;
   try {
     const subRef = doc(db, 'newsletter_subscribers', docId);
@@ -259,18 +292,33 @@ export async function addCustomerReview(review: DBReview): Promise<void> {
   }
 }
 
-// Fetch all reviews
-export async function fetchAllReviews(): Promise<DBReview[]> {
+// Fetch public approved reviews, or all reviews for the admin moderation screen.
+export async function fetchAllReviews(includeAllForAdmin: boolean = false): Promise<DBReview[]> {
   const path = 'reviews';
   try {
-    const snap = await getDocs(collection(db, 'reviews'));
+    const reviewsQuery = includeAllForAdmin
+      ? query(collection(db, 'reviews'))
+      : query(collection(db, 'reviews'), where('status', '==', 'approved'));
+    const snap = await getDocs(reviewsQuery);
     return snap.docs.map((d) => d.data() as DBReview);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
 
-// ================= ADMIN SERVICES (Restricted to safrim629@gmail.com) =================
+export async function updateReviewStatusAdmin(
+  reviewId: string,
+  status: 'pending' | 'approved' | 'rejected'
+): Promise<void> {
+  const path = `reviews/${reviewId}`;
+  try {
+    await updateDoc(doc(db, 'reviews', reviewId), { status });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ================= ADMIN SERVICES (Restricted to the two verified admin emails) =================
 
 // 1. Fetch All Store Orders (Admin)
 export async function fetchAllOrdersAdmin(): Promise<Order[]> {
@@ -284,7 +332,7 @@ export async function fetchAllOrdersAdmin(): Promise<Order[]> {
   }
 }
 
-// 2. Update Order Status (Admin)
+// 2. Update Order Status (Admin) + its public tracking projection
 export async function updateOrderStatusAdmin(
   orderId: string,
   newStatus: Order['status']
@@ -292,20 +340,48 @@ export async function updateOrderStatusAdmin(
   const path = `orders/${orderId}`;
   try {
     const orderRef = doc(db, 'orders', orderId);
-    await updateDoc(orderRef, {
+    const snap = await getDoc(orderRef);
+    const now = new Date().toISOString();
+    const batch = writeBatch(db);
+    batch.update(orderRef, {
       status: newStatus,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     });
+    if (snap.exists()) {
+      const orderData = snap.data() as Order;
+      if (orderData.trackingNumber) {
+        const trackingRef = doc(db, 'order_tracking', orderData.trackingNumber);
+        batch.set(
+          trackingRef,
+          sanitizeForFirestore({
+            ...buildTrackingPayload({ ...orderData, status: newStatus }),
+            updatedAt: now,
+          }),
+          { merge: true }
+        );
+      }
+    }
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
-// 3. Delete Order (Admin)
+// 3. Delete Order (Admin) + its public tracking projection
 export async function deleteOrderAdmin(orderId: string): Promise<void> {
   const path = `orders/${orderId}`;
   try {
-    await deleteDoc(doc(db, 'orders', orderId));
+    const orderRef = doc(db, 'orders', orderId);
+    const snap = await getDoc(orderRef);
+    const batch = writeBatch(db);
+    batch.delete(orderRef);
+    if (snap.exists()) {
+      const orderData = snap.data() as Order;
+      if (orderData.trackingNumber) {
+        batch.delete(doc(db, 'order_tracking', orderData.trackingNumber));
+      }
+    }
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

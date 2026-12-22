@@ -7,9 +7,11 @@ export const Newsletter: React.FC = () => {
   const [email, setEmail] = useState<string>('');
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     if (!email.trim()) return;
     setLoading(true);
     try {
@@ -17,8 +19,7 @@ export const Newsletter: React.FC = () => {
       setIsSubscribed(true);
     } catch (err) {
       console.error('Newsletter error:', err);
-      // Still show success to user
-      setIsSubscribed(true);
+      setError('Could not subscribe right now. Please check your email and try again.');
     } finally {
       setLoading(false);
     }
@@ -43,7 +44,7 @@ export const Newsletter: React.FC = () => {
             </h2>
 
             <p className="text-xs sm:text-sm text-white/70 max-w-lg mx-auto">
-              Join the PHILOSTORYA Collective. Receive notifications 2 hours before limited 500GSM drops go live.
+              Join the PHILOSTORYA Collective. Receive notifications before limited 250GSM drops go live.
             </p>
 
             {isSubscribed ? (
@@ -70,12 +71,19 @@ export const Newsletter: React.FC = () => {
                 </div>
                 <button
                   type="submit"
-                  className="px-6 py-3.5 bg-[#CCFF00] hover:bg-[#B8E600] text-black font-black uppercase text-xs sm:text-sm rounded-xl transition shadow-lg flex items-center justify-center gap-1.5 cursor-pointer font-kvant"
+                  disabled={loading}
+                  className="px-6 py-3.5 bg-[#CCFF00] hover:bg-[#B8E600] disabled:opacity-75 text-black font-black uppercase text-xs sm:text-sm rounded-xl transition shadow-lg flex items-center justify-center gap-1.5 cursor-pointer font-kvant"
                 >
-                  <span>Claim 10%</span>
+                  <span>{loading ? '...' : 'Claim 10%'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
+            )}
+
+            {error && (
+              <p className="text-xs text-red-300 bg-red-950/40 border border-red-500/40 rounded-xl px-3 py-2 max-w-md mx-auto">
+                {error}
+              </p>
             )}
 
             <span className="block text-[11px] text-white/40 pt-1">

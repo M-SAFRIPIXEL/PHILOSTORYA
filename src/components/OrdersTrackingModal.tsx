@@ -10,11 +10,41 @@ import {
   LogOut,
   ChevronRight,
 } from 'lucide-react';
-import { Order } from '../types';
+import { Order, OrderTracking } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { fetchUserOrders, trackOrderById } from '../lib/firebaseService';
+import { fetchUserOrders, trackOrderByTrackingNumber } from '../lib/firebaseService';
 import { GraffitiCrown } from './GraffitiEmblems';
+
+function toTrackingSummary(order: Order): OrderTracking {
+  return {
+    id: order.trackingNumber,
+    orderId: order.id,
+    trackingNumber: order.trackingNumber,
+    status: order.status,
+    estimatedDelivery: order.estimatedDelivery,
+    createdAt: order.createdAt,
+    totalMAD: order.totalMAD,
+    paymentMethod: order.paymentMethod,
+    itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    items: order.items.map((item) => ({
+      name: item.product.name,
+      arabicName: item.product.arabicName,
+      quantity: item.quantity,
+      priceMAD: item.product.priceMAD,
+    })),
+  };
+}
+
+function formatOrderDate(value: string, lang: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(lang === 'ar' ? 'ar-MA' : 'en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
 
 interface OrdersTrackingModalProps {
   isOpen: boolean;
@@ -33,7 +63,7 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
 
   // Single tracking input
   const [searchCode, setSearchCode] = useState<string>('');
-  const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
+  const [trackedOrder, setTrackedOrder] = useState<OrderTracking | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState<boolean>(false);
 
@@ -64,11 +94,11 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
     setTrackedOrder(null);
 
     try {
-      const order = await trackOrderById(searchCode.trim());
+      const order = await trackOrderByTrackingNumber(searchCode.trim());
       if (order) {
         setTrackedOrder(order);
       } else {
-        setSearchError(lang === 'ar' ? 'لم يتم العثور على طلب برقم التتبع أو المعرف هذا.' : 'No order found with this tracking number or ID.');
+        setSearchError(lang === 'ar' ? 'لم يتم العثور على طلب برقم التتبع هذا.' : 'No order found with this tracking number.');
       }
     } catch (err) {
       setSearchError(lang === 'ar' ? 'خطأ في الاستعلام عن قاعدة البيانات. يرجى التحقق من رقم التتبع.' : 'Error querying database. Please verify your tracking number.');
@@ -223,7 +253,7 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
                         {trackedOrder.status}
                       </span>
                       <span className="text-white/60 font-mono text-[11px]">
-                        {trackedOrder.totalMAD} {t('currency.mad')} ({trackedOrder.paymentMethod === 'cod' ? 'COD' : 'Paid'})
+                        {trackedOrder.totalMAD} {t('currency.mad')} (COD)
                       </span>
                     </div>
                   </div>
@@ -254,24 +284,18 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Delivery Details */}
+                  {/* Public tracking details (no customer PII) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#121212] p-3 rounded-xl border border-[#242424]">
-                    <div>
-                      <span className="text-white/50 block text-[11px]">{t('checkout.recipient')}</span>
-                      <span className="font-bold text-white">
-                        {trackedOrder.shippingDetails.fullName} ({trackedOrder.shippingDetails.city})
-                      </span>
-                      <span className="text-[11px] text-white/60 block mt-0.5">
-                        {trackedOrder.shippingDetails.address}
-                      </span>
-                    </div>
                     <div>
                       <span className="text-white/50 block text-[11px]">{t('checkout.timeline')}</span>
                       <span className="font-bold text-[#CCFF00]">
                         {trackedOrder.estimatedDelivery || '24-48 Hours'}
                       </span>
-                      <span className="text-[11px] text-white/60 block mt-0.5">
-                        {trackedOrder.createdAt}
+                    </div>
+                    <div>
+                      <span className="text-white/50 block text-[11px]">Order Date</span>
+                      <span className="font-bold text-white">
+                        {formatOrderDate(trackedOrder.createdAt, lang)}
                       </span>
                     </div>
                   </div>
@@ -279,7 +303,7 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
                   {/* Items List */}
                   <div>
                     <span className="text-xs font-bold text-white/80 block mb-2">
-                      Package Items ({trackedOrder.items.length}):
+                      Package Items ({trackedOrder.itemCount}):
                     </span>
                     <div className="space-y-2">
                       {trackedOrder.items.map((item, idx) => (
@@ -287,23 +311,16 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
                           key={idx}
                           className="flex items-center justify-between p-2.5 bg-[#1E1E1E] rounded-xl border border-[#2A2A2A]"
                         >
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={item.product.images[0]}
-                              alt={item.product.name}
-                              className="w-10 h-10 object-cover rounded-lg"
-                            />
-                            <div>
-                              <span className="font-bold text-white block text-xs">
-                                {lang === 'ar' ? item.product.arabicName : item.product.name}
-                              </span>
-                              <span className="text-[11px] text-white/60">
-                                {item.selectedSize} • Qty: {item.quantity}
-                              </span>
-                            </div>
+                          <div>
+                            <span className="font-bold text-white block text-xs">
+                              {lang === 'ar' && item.arabicName ? item.arabicName : item.name}
+                            </span>
+                            <span className="text-[11px] text-white/60">
+                              Qty: {item.quantity}
+                            </span>
                           </div>
                           <span className="font-mono text-xs text-[#CCFF00]">
-                            {item.product.priceMAD * item.quantity} {t('currency.mad')}
+                            {item.priceMAD * item.quantity} {t('currency.mad')}
                           </span>
                         </div>
                       ))}
@@ -361,7 +378,7 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs text-white/70">
-                      <span>{ord.createdAt}</span>
+                      <span>{formatOrderDate(ord.createdAt, lang)}</span>
                       <span className="font-black text-white">{ord.totalMAD} {t('currency.mad')}</span>
                     </div>
                     <div className="pt-2 border-t border-[#222] flex items-center justify-between text-[11px]">
@@ -371,7 +388,7 @@ export const OrdersTrackingModal: React.FC<OrdersTrackingModalProps> = ({
                       <button
                         onClick={() => {
                           setSearchCode(ord.trackingNumber);
-                          setTrackedOrder(ord);
+                          setTrackedOrder(toTrackingSummary(ord));
                           setActiveTab('track');
                         }}
                         className="text-[#CCFF00] hover:underline font-bold flex items-center gap-1 cursor-pointer min-h-[32px]"

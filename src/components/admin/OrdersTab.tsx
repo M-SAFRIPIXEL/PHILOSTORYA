@@ -204,7 +204,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       {order.totalMAD} MAD
                     </div>
                     <span className="text-[10px] text-white/40 font-mono">
-                      {order.paymentMethod === 'cod' ? 'الدفع نقداً كاش عند الاستلام' : 'بطاقة بنكية'}
+                      الدفع نقداً كاش عند الاستلام
                     </span>
                   </div>
                   <div className="flex items-center gap-2 pt-3">

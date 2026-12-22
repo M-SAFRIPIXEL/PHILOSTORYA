@@ -10,7 +10,29 @@ service cloud.firestore {
 
     // Common Global Helpers
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrackingCode(code) {
+      // Accepts both new PHILO-XXX-XXXXXXXX codes and legacy DERB-XXX-0000 codes.
+      return code is string &&
+        code.size() <= 64 &&
+        code.matches('^[A-Z0-9]{2,8}-[A-Z0-9]{2,8}-[A-Z0-9]{4,12}$');
+    }
+
+    function isNonEmptyString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function isIsoTimestamp(value) {
+      return value is string &&
+        value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$');
+    }
+
+    function isValidEmail(value) {
+      return value is string &&
+        value.size() <= 256 &&
+        value.matches('^[^@ ]+@[^@ ]+\\.[^@ ]+$');
     }
 
     function incoming() {
@@ -29,11 +51,21 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Admin Verification for safrim629@gmail.com
+    // Admin verification for the two store-owner Google accounts.
+    function isAdminEmail(email) {
+      return email.lower() == 'safrim629@gmail.com' ||
+        email.lower() == 'narihassan988@gmail.com';
+    }
+
     function isAdmin() {
       return isSignedIn() &&
-        request.auth.token.email.lower() == 'safrim629@gmail.com' &&
+        request.auth.token.keys().hasAll(['email', 'email_verified']) &&
+        isAdminEmail(request.auth.token.email) &&
         request.auth.token.email_verified == true;
+    }
+
+    function isOrderStatus(value) {
+      return value == 'confirmed' || value == 'processing' || value == 'shipped' || value == 'delivered';
     }
 
     // Entity Validation Helpers
@@ -42,46 +74,165 @@ service cloud.firestore {
         data.id.size() <= 128 &&
         data.email is string &&
         data.email.size() <= 256 &&
+        data.keys().hasOnly(['id', 'email', 'displayName', 'photoURL', 'createdAt']) &&
         (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128)) &&
-        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024));
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024)) &&
+        (!('createdAt' in data) || isIsoTimestamp(data.createdAt));
     }
 
-    function isValidOrder(data) {
-      return data.id is string &&
-        data.id.size() <= 128 &&
-        data.trackingNumber is string &&
-        data.trackingNumber.size() <= 64 &&
-        data.items is list &&
-        data.items.size() > 0 &&
-        data.items.size() <= 50 &&
-        data.shippingDetails is map &&
-        data.shippingDetails.fullName is string &&
-        data.shippingDetails.fullName.size() <= 128 &&
-        data.shippingDetails.phone is string &&
-        data.shippingDetails.phone.size() <= 32 &&
-        data.shippingDetails.city is string &&
-        data.shippingDetails.city.size() <= 64 &&
-        data.shippingDetails.address is string &&
-        data.shippingDetails.address.size() <= 256 &&
-        data.totalMAD is number &&
-        (data.paymentMethod == 'cod' || data.paymentMethod == 'card') &&
-        (data.status == 'confirmed' || data.status == 'processing' || data.status == 'shipped' || data.status == 'delivered');
+    function isValidShippingDetails(shipping) {
+      return shipping is map &&
+        shipping.keys().hasOnly(['fullName', 'phone', 'city', 'address', 'postalCode', 'deliveryNotes']) &&
+        isNonEmptyString(shipping.fullName, 128) &&
+        isNonEmptyString(shipping.phone, 32) &&
+        shipping.phone.matches('^[+0-9][0-9+()\\- ]{5,31}$') &&
+        isNonEmptyString(shipping.city, 64) &&
+        isNonEmptyString(shipping.address, 256) &&
+        (!('postalCode' in shipping) || isNonEmptyString(shipping.postalCode, 32)) &&
+        (!('deliveryNotes' in shipping) || isNonEmptyString(shipping.deliveryNotes, 512));
     }
 
-    function isValidReview(data) {
-      return data.id is string &&
-        data.id.size() <= 128 &&
-        data.author is string &&
-        data.author.size() <= 128 &&
-        data.city is string &&
-        data.city.size() <= 64 &&
-        data.rating is number &&
-        data.rating >= 1 &&
-        data.rating <= 5 &&
-        data.comment is string &&
-        data.comment.size() <= 1000 &&
-        data.productPurchased is string &&
-        data.productPurchased.size() <= 128;
+    function isValidOrder(data, orderId) {
+      return isValidId(orderId) &&
+        data.keys().hasOnly([
+          'id', 'trackingNumber', 'items', 'shippingDetails', 'paymentMethod',
+          'subtotalMAD', 'shippingFeeMAD', 'discountMAD', 'totalMAD',
+          'promoCodeApplied', 'status', 'estimatedDelivery', 'createdAt', 'userId',
+          'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'trackingNumber', 'items', 'shippingDetails', 'paymentMethod',
+          'subtotalMAD', 'shippingFeeMAD', 'discountMAD', 'totalMAD',
+          'status', 'estimatedDelivery', 'createdAt', 'userId'
+        ]) &&
+        data.id is string && data.id == orderId &&
+        isValidTrackingCode(data.trackingNumber) &&
+        data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
+        isValidShippingDetails(data.shippingDetails) &&
+        data.paymentMethod == 'cod' &&
+        data.status == 'confirmed' &&
+        data.subtotalMAD is number && data.subtotalMAD > 0 && data.subtotalMAD <= 1000000 &&
+        data.shippingFeeMAD is number && data.shippingFeeMAD >= 0 && data.shippingFeeMAD <= 100000 &&
+        data.discountMAD is number && data.discountMAD >= 0 &&
+        data.discountMAD <= data.subtotalMAD &&
+        data.totalMAD is number && data.totalMAD > 0 && data.totalMAD <= 1000000 &&
+        data.totalMAD == data.subtotalMAD - data.discountMAD + data.shippingFeeMAD &&
+        isNonEmptyString(data.estimatedDelivery, 64) &&
+        isIsoTimestamp(data.createdAt) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        ((request.auth != null && data.userId == request.auth.uid) ||
+          (request.auth == null && data.userId == 'guest')) &&
+        (!('promoCodeApplied' in data) ||
+          (isNonEmptyString(data.promoCodeApplied, 32) &&
+            data.promoCodeApplied.matches('^[A-Za-z0-9_\\-]+$'))) &&
+        (!('updatedAt' in data) || isIsoTimestamp(data.updatedAt));
+    }
+
+    // Public tracking document: deliberately small and PII-free.
+    function isValidTrackingDoc(data, trackingCode) {
+      return isValidId(trackingCode) &&
+        isValidTrackingCode(trackingCode) &&
+        data.keys().hasOnly([
+          'id', 'orderId', 'trackingNumber', 'status', 'estimatedDelivery',
+          'createdAt', 'updatedAt', 'totalMAD', 'paymentMethod', 'itemCount', 'items'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'orderId', 'trackingNumber', 'status', 'estimatedDelivery',
+          'createdAt', 'totalMAD', 'paymentMethod', 'itemCount', 'items'
+        ]) &&
+        data.id == trackingCode &&
+        data.trackingNumber == trackingCode &&
+        isNonEmptyString(data.orderId, 128) &&
+        data.orderId.matches('^ord_[0-9]+$') &&
+        isOrderStatus(data.status) &&
+        isNonEmptyString(data.estimatedDelivery, 64) &&
+        isIsoTimestamp(data.createdAt) &&
+        data.totalMAD is number && data.totalMAD > 0 && data.totalMAD <= 1000000 &&
+        data.paymentMethod == 'cod' &&
+        data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 5000 &&
+        data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
+        (!('updatedAt' in data) || isIsoTimestamp(data.updatedAt));
+    }
+
+    // A tracking projection must match the corresponding private order payload.
+    function isValidTrackingForOrder(tracking, order) {
+      return tracking.id == order.trackingNumber &&
+        tracking.trackingNumber == order.trackingNumber &&
+        tracking.orderId == order.id &&
+        tracking.status == order.status &&
+        tracking.estimatedDelivery == order.estimatedDelivery &&
+        tracking.createdAt == order.createdAt &&
+        tracking.totalMAD == order.totalMAD &&
+        tracking.paymentMethod == order.paymentMethod &&
+        tracking.itemCount is number &&
+        tracking.itemCount >= tracking.items.size() &&
+        tracking.itemCount <= tracking.items.size() * 99;
+    }
+
+    function isValidReview(data, reviewId) {
+      return isValidId(reviewId) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'author', 'city', 'rating', 'comment', 'arabicComment',
+          'productPurchased', 'fitFeedback', 'createdAt', 'status'
+        ]) &&
+        data.keys().hasAll([
+          'id', 'userId', 'author', 'city', 'rating', 'comment',
+          'productPurchased', 'createdAt', 'status'
+        ]) &&
+        data.id is string && data.id == reviewId &&
+        data.userId is string && data.userId.size() <= 128 &&
+        isNonEmptyString(data.author, 128) &&
+        isNonEmptyString(data.city, 64) &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        isNonEmptyString(data.comment, 1000) &&
+        isNonEmptyString(data.productPurchased, 128) &&
+        isIsoTimestamp(data.createdAt) &&
+        data.status == 'pending' &&
+        (!('arabicComment' in data) || isNonEmptyString(data.arabicComment, 1000)) &&
+        (!('fitFeedback' in data) || isNonEmptyString(data.fitFeedback, 64)) &&
+        ((request.auth != null && data.userId == request.auth.uid) ||
+          (request.auth == null && data.userId == 'guest'));
+    }
+
+    function isValidPromo(data, codeId) {
+      return isValidId(codeId) &&
+        data.keys().hasOnly([
+          'id', 'code', 'discountType', 'discountValue', 'minOrderMAD',
+          'description', 'isActive', 'expiresAt', 'createdAt'
+        ]) &&
+        data.keys().hasAll(['id', 'code', 'discountType', 'discountValue', 'isActive', 'createdAt']) &&
+        data.id is string && data.id == codeId &&
+        isNonEmptyString(data.code, 32) &&
+        data.code.matches('^[A-Z0-9_\\-]+$') &&
+        (data.discountType == 'percentage' || data.discountType == 'fixed') &&
+        data.discountValue is number && data.discountValue > 0 &&
+        ((data.discountType == 'percentage' && data.discountValue <= 100) ||
+          (data.discountType == 'fixed' && data.discountValue <= 100000)) &&
+        (!('minOrderMAD' in data) || (data.minOrderMAD is number && data.minOrderMAD >= 0)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 200)) &&
+        data.isActive is bool &&
+        isIsoTimestamp(data.createdAt) &&
+        (!('expiresAt' in data) || isIsoTimestamp(data.expiresAt));
+    }
+
+    function isValidCart(data, userId) {
+      return isValidId(userId) &&
+        data.keys().hasOnly(['id', 'userId', 'items', 'updatedAt']) &&
+        data.keys().hasAll(['id', 'userId', 'items', 'updatedAt']) &&
+        data.id == userId &&
+        data.userId == userId &&
+        data.items is list && data.items.size() <= 50 &&
+        isIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidWishlist(data, userId) {
+      return isValidId(userId) &&
+        data.keys().hasOnly(['id', 'userId', 'productIds', 'updatedAt']) &&
+        data.keys().hasAll(['id', 'userId', 'productIds', 'updatedAt']) &&
+        data.id == userId &&
+        data.userId == userId &&
+        data.productIds is list && data.productIds.size() <= 100 &&
+        isIsoTimestamp(data.updatedAt);
     }
 
     // 1. Users Collection
@@ -94,67 +245,96 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 2. Orders Collection
+    // 2. Orders Collection (private customer data)
     match /orders/{orderId} {
-      allow get: if true;
+      allow get: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
       allow list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
-      allow create: if isValidId(orderId) && isValidOrder(incoming()) && incoming().id == orderId
-        && incoming().totalMAD > 0
-        && incoming().items.size() > 0
-        && incoming().shippingDetails.fullName.size() > 0
-        && incoming().shippingDetails.phone.size() > 0;
+      allow create: if isValidOrder(incoming(), orderId) &&
+        existsAfter(/databases/$(database)/documents/order_tracking/$(incoming().trackingNumber)) &&
+        isValidTrackingForOrder(
+          getAfter(/databases/$(database)/documents/order_tracking/$(incoming().trackingNumber)).data,
+          incoming()
+        );
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // 3. Public Order Tracking (PII-free projection of an order)
+    match /order_tracking/{trackingCode} {
+      allow get: if isValidTrackingCode(trackingCode);
+      allow list: if isAdmin();
+      allow create: if (isValidTrackingDoc(incoming(), trackingCode) &&
+        existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId)) &&
+        isValidTrackingForOrder(
+          incoming(),
+          getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data
+        )) || isAdmin();
       allow update, delete: if isAdmin();
     }
 
-    // 3. Products Catalog Collection (Admin Managed)
+    // 4. Products Catalog Collection (Admin Managed)
     match /products/{productId} {
       allow read: if true;
       allow create, update, delete: if isAdmin() && isValidId(productId);
     }
 
-    // 4. Promo Codes Collection (Admin Managed)
+    // 5. Promo Codes Collection (Admin Managed, publicly readable for checkout)
     match /promo_codes/{codeId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin() && isValidId(codeId)
-        && incoming().code is string
-        && incoming().code.size() > 0
-        && incoming().code.size() <= 32
-        && incoming().discountValue is number
-        && incoming().discountValue > 0
-        && incoming().discountValue <= 100;
+      allow create, update: if isAdmin() && isValidPromo(incoming(), codeId);
+      allow delete: if isAdmin();
     }
 
-    // 5. Store Settings Collection (Admin Managed)
+    // 6. Store Settings Collection (public read of the global config only)
     match /store_settings/{settingId} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin() && isValidId(settingId);
+      allow get: if settingId == 'global';
+      allow create, update: if isAdmin() && settingId == 'global' &&
+        incoming().keys().hasOnly([
+          'id', 'announcementAr', 'announcementEn', 'whatsappNumber',
+          'freeShippingThreshold', 'isMaintenanceMode', 'updatedAt'
+        ]) &&
+        incoming().id == settingId &&
+        incoming().announcementAr is string && incoming().announcementAr.size() <= 500 &&
+        incoming().announcementEn is string && incoming().announcementEn.size() <= 500 &&
+        incoming().whatsappNumber is string && incoming().whatsappNumber.size() <= 64 &&
+        incoming().freeShippingThreshold is number && incoming().freeShippingThreshold >= 0 &&
+        (!('isMaintenanceMode' in incoming()) || incoming().isMaintenanceMode is bool) &&
+        isIsoTimestamp(incoming().updatedAt);
+      allow delete: if isAdmin() && settingId == 'global';
     }
 
-    // 6. Reviews Collection
+    // 7. Reviews Collection (new reviews stay pending until admin approval)
     match /reviews/{reviewId} {
-      allow read: if true;
-      allow create: if isValidId(reviewId) && isValidReview(incoming()) && incoming().id == reviewId;
+      allow get, list: if resource.data.status == 'approved' || isAdmin();
+      allow create: if isValidReview(incoming(), reviewId);
       allow update, delete: if isAdmin();
     }
 
-    // 7. Newsletter Subscribers Collection
+    // 8. Newsletter Subscribers Collection (write-only for visitors; admin readable)
     match /newsletter_subscribers/{subscriberId} {
       allow read: if isAdmin();
-      allow create: if isValidId(subscriberId) && incoming().id == subscriberId &&
-        incoming().email is string && incoming().email.size() <= 256;
+      allow create: if isValidId(subscriberId) &&
+        incoming().keys().hasOnly(['id', 'email', 'subscribedAt']) &&
+        incoming().id == subscriberId &&
+        isValidEmail(incoming().email) &&
+        isIsoTimestamp(incoming().subscribedAt);
       allow update, delete: if isAdmin();
     }
 
-    // 8. User Active Carts Collection
+    // 9. User Active Carts Collection
     match /user_carts/{userId} {
-      allow get, write: if (isOwner(userId) && isValidId(userId)) || isAdmin();
-      allow list, delete: if isOwner(userId) || isAdmin();
+      allow get: if (isOwner(userId) && isValidId(userId)) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if (isOwner(userId) && isValidCart(incoming(), userId)) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
-    // 9. User Active Wishlists Collection
+    // 10. User Active Wishlists Collection
     match /user_wishlists/{userId} {
-      allow get, write: if (isOwner(userId) && isValidId(userId)) || isAdmin();
-      allow list, delete: if isOwner(userId) || isAdmin();
+      allow get: if (isOwner(userId) && isValidId(userId)) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if (isOwner(userId) && isValidWishlist(incoming(), userId)) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
   }

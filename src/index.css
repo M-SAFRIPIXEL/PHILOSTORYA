@@ -165,20 +165,6 @@
   bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Brand Progress Shimmer Animation */
-@keyframes brandShimmer {
-  0% {
-    transform: translateX(-150%);
-  }
-  100% {
-    transform: translateX(250%);
-  }
-}
-
-.animate-brand-shimmer {
-  animation: brandShimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
 /* Mobile Phone Usability Optimizations */
 @media (max-width: 639px) {
   /* Prevent iOS Safari automatic zoom on inputs with font-size < 16px */

@@ -100,7 +100,7 @@ export interface Order {
   trackingNumber: string;
   items: CartItem[];
   shippingDetails: OrderShippingDetails;
-  paymentMethod: 'cod' | 'card';
+  paymentMethod: 'cod';
   subtotalMAD: number;
   shippingFeeMAD: number;
   discountMAD: number;
@@ -109,6 +109,27 @@ export interface Order {
   status: 'confirmed' | 'processing' | 'shipped' | 'delivered';
   estimatedDelivery: string;
   createdAt: string;
+}
+
+export interface OrderTrackingItem {
+  name: string;
+  arabicName?: string;
+  quantity: number;
+  priceMAD: number;
+}
+
+/** Public, PII-free order projection stored in order_tracking/{trackingCode}. */
+export interface OrderTracking {
+  id: string;
+  orderId: string;
+  trackingNumber: string;
+  status: Order['status'];
+  estimatedDelivery: string;
+  createdAt: string;
+  totalMAD: number;
+  paymentMethod: 'cod';
+  itemCount: number;
+  items: OrderTrackingItem[];
 }
 
 export interface LookbookItem {

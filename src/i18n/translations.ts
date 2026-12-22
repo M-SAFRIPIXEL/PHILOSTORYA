@@ -117,9 +117,9 @@ export const translations: Record<Language, Record<string, string>> = {
     'reviews.form.product': 'المنتج المشترى *',
     'reviews.form.reviewEn': 'تقييم بالإنجليزية / الفرنسية *',
     'reviews.form.reviewAr': 'تعليق بالدارجة المغربية (اختياري)',
-    'reviews.form.submit': 'إرسال التقييم الموثق',
-    'reviews.form.posting': 'جاري النشر...',
-    'reviews.form.success': 'شكراً! تقييمك الموثق ظهر الآن.',
+    'reviews.form.submit': 'إرسال التقييم',
+    'reviews.form.posting': 'جاري الإرسال...',
+    'reviews.form.success': 'شكراً! تم إرسال تقييمك وسيظهر بعد مراجعة الإدارة.',
 
     // Footer
     'footer.nav': 'روابط التنقل',
@@ -188,7 +188,7 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Checkout Modal
     'checkout.title': 'إتمام الطلب السريع بالمغرب',
-    'checkout.subtitle': 'شحن سريع • الدفع عند الاستلام كاش أو بالبطاقة',
+    'checkout.subtitle': 'شحن سريع • الدفع عند الاستلام كاش في جميع مدن المغرب',
     'checkout.successTitle': 'بالصحة والراحة! تم تأكيد طلبك بنجاح',
     'checkout.successDesc': 'يتم الآن تجهيز قطعتك في مشغلنا بالدار البيضاء. سيتصل بك الموزع قبل الوصول لتسليمك الطلب.',
     'checkout.trackingCode': 'رمز تتبع الشحنة في المغرب',
@@ -214,8 +214,6 @@ export const translations: Record<Language, Record<string, string>> = {
     'checkout.step2': '2. طريقة الدفع',
     'checkout.codTitle': 'الدفع عند الاستلام كاش (COD)',
     'checkout.codDesc': 'ادفع نقداً لسائق التوصيل عند استلام القطعة',
-    'checkout.cardTitle': 'بطاقة بنكية / CMI المغربية',
-    'checkout.cardDesc': 'فيزا، ماستركارد، البطاقات البنكية المغربية عبر CMI',
     'checkout.confirmBtn': 'تأكيد الطلب الآن',
     'checkout.packing': 'جاري تسجيل الطلب...',
 
@@ -344,9 +342,9 @@ export const translations: Record<Language, Record<string, string>> = {
     'reviews.form.product': 'Product Purchased *',
     'reviews.form.reviewEn': 'Review in English / French *',
     'reviews.form.reviewAr': 'Moroccan Darija Comment (Optional)',
-    'reviews.form.submit': 'Submit Verified Review',
-    'reviews.form.posting': 'Posting Review...',
-    'reviews.form.success': 'Thank you! Your verified review is now live.',
+    'reviews.form.submit': 'Submit Review',
+    'reviews.form.posting': 'Submitting...',
+    'reviews.form.success': 'Thank you! Your review was submitted and will appear after moderation.',
 
     // Footer
     'footer.nav': 'Navigation',
@@ -415,7 +413,7 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Checkout Modal
     'checkout.title': 'Morocco Express Checkout',
-    'checkout.subtitle': 'Fast Dispatch • Cash on Delivery & CMI Secure',
+    'checkout.subtitle': 'Fast Dispatch • Cash on Delivery Across Morocco',
     'checkout.successTitle': 'Bseha w Raha! Order Placed Successfully',
     'checkout.successDesc': 'Your luxury streetwear drop is now being packed at our Casablanca Atelier. Our courier will call you before delivery.',
     'checkout.trackingCode': 'Morocco Courier Tracking Code',
@@ -441,8 +439,6 @@ export const translations: Record<Language, Record<string, string>> = {
     'checkout.step2': '2. Payment Method / Méthode de Paiement',
     'checkout.codTitle': 'Paiement à la livraison (COD)',
     'checkout.codDesc': 'Pay cash upon delivery directly to the courier',
-    'checkout.cardTitle': 'Carte Bancaire / CMI',
-    'checkout.cardDesc': 'Visa, Mastercard, Moroccan CMI Cards',
     'checkout.confirmBtn': 'Confirm Order',
     'checkout.packing': 'Packing Order...',
 

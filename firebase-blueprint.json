@@ -35,7 +35,7 @@
           },
           "required": ["fullName", "phone", "city", "address"]
         },
-        "paymentMethod": { "type": "string", "enum": ["cod", "card"] },
+        "paymentMethod": { "type": "string", "enum": ["cod"] },
         "subtotalMAD": { "type": "number" },
         "shippingFeeMAD": { "type": "number" },
         "discountMAD": { "type": "number" },
@@ -45,7 +45,26 @@
         "estimatedDelivery": { "type": "string", "maxLength": 64 },
         "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["id", "trackingNumber", "items", "shippingDetails", "paymentMethod", "totalMAD", "status", "createdAt"]
+      "required": ["id", "trackingNumber", "userId", "items", "shippingDetails", "paymentMethod", "subtotalMAD", "shippingFeeMAD", "discountMAD", "totalMAD", "status", "estimatedDelivery", "createdAt"]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Public PII-free projection of an order keyed by tracking number",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "trackingNumber": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["confirmed", "processing", "shipped", "delivered"] },
+        "estimatedDelivery": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "totalMAD": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cod"] },
+        "itemCount": { "type": "number" },
+        "items": { "type": "array", "items": { "type": "object" } }
+      },
+      "required": ["id", "orderId", "trackingNumber", "status", "estimatedDelivery", "createdAt", "totalMAD", "paymentMethod", "itemCount", "items"]
     },
     "CustomerReview": {
       "title": "CustomerReview",
@@ -61,9 +80,10 @@
         "arabicComment": { "type": "string", "maxLength": 1000 },
         "productPurchased": { "type": "string", "maxLength": 128 },
         "fitFeedback": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["id", "author", "city", "rating", "comment", "productPurchased", "createdAt"]
+      "required": ["id", "userId", "author", "city", "rating", "comment", "productPurchased", "status", "createdAt"]
     },
     "NewsletterSubscriber": {
       "title": "NewsletterSubscriber",
@@ -156,7 +176,11 @@
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Orders placed by customers"
+      "description": "Private orders placed by customers (owner/admin read only)"
+    },
+    "/order_tracking/{trackingCode}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Public PII-free order tracking projections"
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/CustomProduct" },

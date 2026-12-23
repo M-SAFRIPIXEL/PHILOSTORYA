@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, X } from 'lucide-react';
-import { Product } from '../../types';
+import { Product, ProductColor } from '../../types';
 
 interface ProductsTabProps {
   products: Product[];
@@ -24,7 +24,8 @@ interface ProductForm {
   stockCount: number;
   inStock: boolean;
   description: string;
-  imageUrl: string;
+  images: string[];
+  colors: ProductColor[];
   isNewArrival: boolean;
   isBestSeller: boolean;
   isLimitedEdition: boolean;
@@ -46,7 +47,8 @@ const defaultForm: ProductForm = {
   stockCount: 25,
   inStock: true,
   description: 'Luxury streetwear crafted in Casablanca.',
-  imageUrl: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=85',
+  images: ['https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=800&q=85'],
+  colors: [{ name: 'Onyx Black', hex: '#111111', bgClass: 'bg-black', imageIndex: 0 }],
   isNewArrival: true,
   isBestSeller: false,
   isLimitedEdition: false,
@@ -62,18 +64,29 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(defaultForm);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const handleOpenNew = () => {
     setEditingProduct(null);
     setForm({
       ...defaultForm,
       id: `derb-drop-${Date.now().toString().slice(-4)}`,
+      images: [...defaultForm.images],
+      colors: defaultForm.colors.map((c) => ({ ...c })),
     });
+    setFormError(null);
     setIsModalOpen(true);
   };
 
   const handleEdit = (prod: Product) => {
     setEditingProduct(prod);
+    const images = prod.images?.length ? [...prod.images] : [''];
+    const colors = prod.colors?.length
+      ? prod.colors.map((c) => ({
+          ...c,
+          imageIndex: Math.max(0, Math.min(c.imageIndex ?? 0, images.length - 1)),
+        }))
+      : [{ name: 'Onyx Black', hex: '#111111', bgClass: 'bg-black', imageIndex: 0 }];
     setForm({
       id: prod.id,
       name: prod.name,
@@ -89,53 +102,129 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
       stockCount: prod.stockCount,
       inStock: prod.inStock,
       description: prod.description,
-      imageUrl: prod.images[0] || '',
+      images,
+      colors,
       isNewArrival: Boolean(prod.isNewArrival),
       isBestSeller: Boolean(prod.isBestSeller),
       isLimitedEdition: Boolean(prod.isLimitedEdition),
       featured: Boolean(prod.featured),
     });
+    setFormError(null);
     setIsModalOpen(true);
+  };
+
+  const updateImage = (index: number, value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.map((img, i) => (i === index ? value : img)),
+    }));
+  };
+
+  const addImage = () => {
+    setForm((prev) => ({ ...prev, images: [...prev.images, ''] }));
+  };
+
+  const removeImage = (index: number) => {
+    setForm((prev) => {
+      if (prev.images.length <= 1) return prev;
+      const images = prev.images.filter((_, i) => i !== index);
+      const colors = prev.colors.map((c) => {
+        let imageIndex = c.imageIndex ?? 0;
+        if (imageIndex === index) imageIndex = Math.min(index, images.length - 1);
+        else if (imageIndex > index) imageIndex -= 1;
+        return {
+          ...c,
+          imageIndex: Math.max(0, Math.min(imageIndex, images.length - 1)),
+        };
+      });
+      return { ...prev, images, colors };
+    });
+  };
+
+  const updateColor = (index: number, patch: Partial<ProductColor>) => {
+    setForm((prev) => ({
+      ...prev,
+      colors: prev.colors.map((c, i) => (i === index ? { ...c, ...patch } : c)),
+    }));
+  };
+
+  const addColor = () => {
+    setForm((prev) => ({
+      ...prev,
+      colors: [
+        ...prev.colors,
+        { name: '', hex: '#CCFF00', bgClass: '', imageIndex: 0 },
+      ],
+    }));
+  };
+
+  const removeColor = (index: number) => {
+    setForm((prev) => {
+      if (prev.colors.length <= 1) return prev;
+      return { ...prev, colors: prev.colors.filter((_, i) => i !== index) };
+    });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.arabicName) return;
+    if (!form.name.trim() || !form.arabicName.trim()) return;
+
+    const images = form.images.map((url) => url.trim()).filter(Boolean);
+    if (images.length === 0) {
+      setFormError('يرجى إضافة رابط صورة واحد على الأقل.');
+      return;
+    }
+
+    const colors: ProductColor[] = form.colors
+      .map((c) => {
+        const hex = c.hex.trim() || '#111111';
+        const imageIndex = Number.isFinite(c.imageIndex) ? c.imageIndex : 0;
+        return {
+          name: c.name.trim(),
+          hex,
+          bgClass: c.bgClass || `bg-[${hex}]`,
+          imageIndex: Math.max(0, Math.min(imageIndex, images.length - 1)),
+        };
+      })
+      .filter((c) => c.name.length > 0);
+
+    if (colors.length === 0) {
+      setFormError('يرجى إضافة لون واحد على الأقل مع كتابة اسم اللون.');
+      return;
+    }
+
+    setFormError(null);
+    const gsm = Number(form.gsm);
 
     const newProd: Product = {
+      ...(editingProduct || {}),
       id: form.id || `derb-${Date.now()}`,
-      name: form.name,
-      arabicName: form.arabicName,
-      slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      name: form.name.trim(),
+      arabicName: form.arabicName.trim(),
+      slug: form.slug || form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       priceMAD: Number(form.priceMAD),
       originalPriceMAD: Number(form.originalPriceMAD),
       category: form.category,
       categoryLabel: form.categoryLabel,
-      tags: ['PHILOSTORYA Exclusive', `${form.gsm}GSM`, 'Casablanca Streetwear'],
-      images: [
-        form.imageUrl,
-        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=85',
-      ],
-      colors: [
-        { name: 'Onyx Black', hex: '#111111', bgClass: 'bg-black', imageIndex: 0 },
-        { name: 'Acid Volt', hex: '#CCFF00', bgClass: 'bg-[#CCFF00]', imageIndex: 1 },
-      ],
-      sizes: ['S', 'M', 'L', 'XL', 'Oversized'],
-      rating: 4.9,
-      reviewsCount: 18,
+      tags: editingProduct?.tags ?? ['PHILOSTORYA Exclusive', `${gsm}GSM`, 'Casablanca Streetwear'],
+      images,
+      colors,
+      sizes: editingProduct?.sizes ?? ['S', 'M', 'L', 'XL', 'Oversized'],
+      rating: editingProduct?.rating ?? 4.9,
+      reviewsCount: editingProduct?.reviewsCount ?? 18,
       inStock: form.inStock,
       stockCount: Number(form.stockCount),
-      gsm: Number(form.gsm),
+      gsm,
       material: form.material,
       fit: form.fit,
       description: form.description,
-      details: [
-        `${form.gsm}GSM Heavyweight Loopback Fleece`,
+      details: editingProduct?.details ?? [
+        `${gsm}GSM Heavyweight Loopback Fleece`,
         'Double-layered ergonomic hood with no drawstrings',
         'Drop-shoulder boxy silhouette',
         'Pre-shrunk to maintain exact dimensions',
       ],
-      careInstructions: [
+      careInstructions: editingProduct?.careInstructions ?? [
         'Wash cold inside out at 30°C',
         'Do not tumble dry',
         'Iron on low heat avoiding high-density prints',
@@ -258,7 +347,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#121212] border border-[#333] rounded-3xl p-6 sm:p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 font-arabic">
+          <div className="bg-[#121212] border border-[#333] rounded-3xl p-6 sm:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 font-arabic">
             <div className="flex items-center justify-between border-b border-[#222] pb-3">
               <h3 className="text-lg font-black text-white">
                 {editingProduct ? 'تعديل بيانات المنتج' : 'إضافة قطعة أو هودي جديد في الكتالوج'}
@@ -325,15 +414,115 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="font-bold text-white/80 block">رابط صورة المنتج (Image URL):</label>
-                <input
-                  type="url"
-                  required
-                  value={form.imageUrl}
-                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  className="w-full p-2.5 bg-[#1A1A1A] border border-[#333] rounded-xl text-white font-mono focus:outline-none focus:border-[#CCFF00]"
-                />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-bold text-white/80 block">روابط صور المنتج (Image URLs):</label>
+                  <button
+                    type="button"
+                    onClick={addImage}
+                    className="px-3 py-1.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-[#333] text-[#CCFF00] font-bold rounded-lg flex items-center gap-1 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة صورة</span>
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {form.images.map((imgUrl, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <span className="w-6 text-center font-mono text-white/40">{idx + 1}</span>
+                      <input
+                        type="url"
+                        required={idx === 0}
+                        value={imgUrl}
+                        placeholder="https://..."
+                        onChange={(e) => updateImage(idx, e.target.value)}
+                        className="flex-1 p-2.5 bg-[#1A1A1A] border border-[#333] rounded-xl text-white font-mono focus:outline-none focus:border-[#CCFF00]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(idx)}
+                        disabled={form.images.length === 1}
+                        title="حذف الصورة"
+                        className="p-2.5 bg-red-950/40 hover:bg-red-900/60 text-red-400 rounded-xl transition disabled:opacity-30 disabled:cursor-not-allowed"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-white/40">
+                  الصورة الأولى هي الصورة الرئيسية. أضف روابط متعددة لعرضها في معرض المنتج.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-bold text-white/80 block">ألوان المنتج (Colors):</label>
+                  <button
+                    type="button"
+                    onClick={addColor}
+                    className="px-3 py-1.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-[#333] text-[#CCFF00] font-bold rounded-lg flex items-center gap-1 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة لون</span>
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {form.colors.map((color, idx) => (
+                    <div key={idx} className="p-3 bg-[#1A1A1A] border border-[#2A2A2A] rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-4 h-4 rounded-full border border-white/20 shrink-0"
+                            style={{ backgroundColor: color.hex || '#111111' }}
+                          />
+                          <span className="font-bold text-white/70">اللون {idx + 1}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeColor(idx)}
+                          disabled={form.colors.length === 1}
+                          title="حذف اللون"
+                          className="p-1.5 bg-red-950/40 hover:bg-red-900/60 text-red-400 rounded-lg transition disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={color.name}
+                          placeholder="اسم اللون (مثال: Onyx Black)"
+                          onChange={(e) => updateColor(idx, { name: e.target.value })}
+                          className="p-2.5 bg-[#111] border border-[#333] rounded-xl text-white focus:outline-none focus:border-[#CCFF00]"
+                        />
+                        <input
+                          type="text"
+                          value={color.hex}
+                          placeholder="#111111"
+                          maxLength={9}
+                          onChange={(e) => updateColor(idx, { hex: e.target.value, bgClass: '' })}
+                          className="p-2.5 bg-[#111] border border-[#333] rounded-xl text-white font-mono focus:outline-none focus:border-[#CCFF00]"
+                        />
+                        <select
+                          value={Math.min(color.imageIndex ?? 0, form.images.length - 1)}
+                          onChange={(e) => updateColor(idx, { imageIndex: Number(e.target.value) })}
+                          title="الصورة المرتبطة بهذا اللون"
+                          className="p-2.5 bg-[#111] border border-[#333] rounded-xl text-white focus:outline-none focus:border-[#CCFF00]"
+                        >
+                          {form.images.map((_, imgIdx) => (
+                            <option key={imgIdx} value={imgIdx} className="bg-[#181818] text-white">
+                              الصورة {imgIdx + 1}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-white/40">
+                  يمكنك إضافة عدة ألوان وتحديد الصورة التي تظهر عند اختيار كل لون.
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -364,6 +553,12 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                   <span>مميز بالواجهة</span>
                 </label>
               </div>
+
+              {formError && (
+                <div className="p-3 bg-red-950/50 border border-red-700/50 text-red-300 rounded-xl font-bold">
+                  {formError}
+                </div>
+              )}
 
               <div className="pt-4 flex items-center justify-end gap-3">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2.5 bg-[#222] hover:bg-[#333] text-white rounded-xl font-bold">

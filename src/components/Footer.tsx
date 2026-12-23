@@ -1,12 +1,12 @@
 import React from 'react';
 import {
   MapPin,
-  Phone,
   ShieldCheck,
   Truck,
   RotateCcw,
   Banknote,
   Instagram,
+  MessageCircle,
 } from 'lucide-react';
 import { MOROCCAN_CITIES } from '../data/products';
 import { DerbLogo } from './DerbLogo';
@@ -64,9 +64,27 @@ export const Footer: React.FC<FooterProps> = ({
               <MapPin className="w-4 h-4 text-[#CCFF00] shrink-0" />
               <span>{t('brand.atelier')}</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-white/60">
-              <Phone className="w-4 h-4 text-[#CCFF00] shrink-0" />
-              <span className="font-mono">{t('brand.whatsapp')}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href="https://wa.me/212710960721"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-3 py-2 bg-[#141414] border border-[#222] hover:border-[#CCFF00] hover:text-[#CCFF00] rounded-xl text-xs text-white/70 transition"
+                aria-label="Contact PHILOSTORYA on WhatsApp"
+              >
+                <MessageCircle className="w-4 h-4 text-[#CCFF00] shrink-0" />
+                <span className="font-mono">{t('brand.whatsapp')}</span>
+              </a>
+              <a
+                href="https://www.instagram.com/philostorya/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-3 py-2 bg-[#141414] border border-[#222] hover:border-[#CCFF00] hover:text-[#CCFF00] rounded-xl text-xs text-white/70 transition"
+                aria-label="Follow PHILOSTORYA on Instagram"
+              >
+                <Instagram className="w-4 h-4 text-[#CCFF00] shrink-0" />
+                <span className="font-mono">@philostorya</span>
+              </a>
             </div>
           </div>
 

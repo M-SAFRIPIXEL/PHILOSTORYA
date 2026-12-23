@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Globe, Zap, Truck, Sparkles, Flame, Tag } from 'lucide-react';
+import { ArrowRight, Globe, Zap, Truck, Sparkles, Flame } from 'lucide-react';
 import { GraffitiCrown, DoodleArrow } from './GraffitiEmblems';
 import { DerbLogo } from './DerbLogo';
 import { useLanguage } from '../context/LanguageContext';
@@ -7,13 +7,11 @@ import { useLanguage } from '../context/LanguageContext';
 interface HeroProps {
   onShopNow: () => void;
   onDiscoverCollection: () => void;
-  onSelectCategory?: (categoryKey: string) => void;
 }
 
 export const Hero: React.FC<HeroProps> = ({
   onShopNow,
   onDiscoverCollection,
-  onSelectCategory,
 }) => {
   const { lang, dir, t } = useLanguage();
 
@@ -67,23 +65,23 @@ export const Hero: React.FC<HeroProps> = ({
 
               {/* Value Proposition 3-Column Strip */}
               <div className="grid grid-cols-3 gap-2 pt-4 border-t border-[#222]">
-                <div className="bg-[#181818] p-3 rounded-2xl text-center border border-[#262626] flex flex-col items-center justify-center">
-                  <GraffitiCrown size={18} className="mb-1" />
-                  <span className="text-[10px] font-black text-white uppercase font-kvant leading-tight">
+                <div className="bg-[#181818] p-2.5 sm:p-3 rounded-2xl text-center border border-[#262626] flex flex-col items-center justify-center gap-1">
+                  <GraffitiCrown size={18} />
+                  <span className="text-[11px] font-black text-white uppercase font-kvant leading-snug">
                     {t('hero.quality')}
                   </span>
                 </div>
 
-                <div className="bg-[#181818] p-3 rounded-2xl text-center border border-[#262626] flex flex-col items-center justify-center">
-                  <Globe className="w-4 h-4 text-[#CCFF00] mb-1" />
-                  <span className="text-[10px] font-black text-white uppercase font-kvant leading-tight">
+                <div className="bg-[#181818] p-2.5 sm:p-3 rounded-2xl text-center border border-[#262626] flex flex-col items-center justify-center gap-1">
+                  <Globe className="w-4 h-4 text-[#CCFF00]" />
+                  <span className="text-[11px] font-black text-white uppercase font-kvant leading-snug">
                     {t('hero.culture')}
                   </span>
                 </div>
 
-                <div className="bg-[#181818] p-3 rounded-2xl text-center border border-[#262626] flex flex-col items-center justify-center">
-                  <Zap className="w-4 h-4 text-[#CCFF00] mb-1" />
-                  <span className="text-[10px] font-black text-white uppercase font-kvant leading-tight">
+                <div className="bg-[#181818] p-2.5 sm:p-3 rounded-2xl text-center border border-[#262626] flex flex-col items-center justify-center gap-1">
+                  <Zap className="w-4 h-4 text-[#CCFF00]" />
+                  <span className="text-[11px] font-black text-white uppercase font-kvant leading-snug">
                     {t('hero.drops')}
                   </span>
                 </div>
@@ -108,7 +106,7 @@ export const Hero: React.FC<HeroProps> = ({
                   className="mt-2 px-3 py-1.5 bg-black text-[#CCFF00] text-xs font-black rounded-lg hover:bg-neutral-900 transition flex items-center gap-1.5 font-kvant cursor-pointer"
                 >
                   <span>{t('hero.joinNow')}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
                 </button>
               </div>
 
@@ -127,7 +125,7 @@ export const Hero: React.FC<HeroProps> = ({
             {/* Background Image */}
             <img
               src="https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=1200&q=85"
-              alt="PHILOSTORYA 250GSM 100% Cotton Drop"
+              alt={lang === 'ar' ? 'مجموعة فيلوستوريا للتيشورتات القطنية' : 'PHILOSTORYA cotton t-shirt collection'}
               className="absolute inset-0 w-full h-full object-cover object-center opacity-70 group-hover:scale-105 transition-transform duration-700"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
@@ -142,7 +140,7 @@ export const Hero: React.FC<HeroProps> = ({
                   </span>
                   <DoodleArrow className="hidden sm:inline-block scale-90" />
                 </div>
-                <span dir="rtl" className="text-xs sm:text-sm font-bold text-[#CCFF00] font-arabic bg-black/80 px-3 py-1.5 rounded-md border border-[#CCFF00]/30 tracking-normal inline-block">
+                <span dir={dir} className="text-xs sm:text-sm font-bold text-[#CCFF00] font-arabic bg-black/80 px-3 py-1.5 rounded-md border border-[#CCFF00]/30 tracking-normal inline-block">
                   {t('hero.dropTag')}
                 </span>
               </div>
@@ -174,7 +172,7 @@ export const Hero: React.FC<HeroProps> = ({
                 className="px-8 py-3.5 bg-[#CCFF00] hover:bg-[#B8E600] text-black font-black text-sm uppercase rounded-2xl shadow-xl hover:shadow-[#CCFF00]/30 transition-all flex items-center gap-2 hover:scale-105 active:scale-95 font-kvant cursor-pointer"
               >
                 <span>{t('hero.shopNow')}</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </button>
 
               <div className="flex items-center gap-2 text-xs font-bold text-white/90 bg-black/60 backdrop-blur-md px-3.5 py-2 rounded-xl border border-white/10">
@@ -185,89 +183,6 @@ export const Hero: React.FC<HeroProps> = ({
           </div>
         </div>
 
-        {/* Categories Bar */}
-        <div id="categories" className="space-y-4 pt-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h3 className="text-xl sm:text-2xl font-black font-display text-white tracking-tight uppercase">
-                {t('categories.title')}
-              </h3>
-              <span className="text-xs font-bold text-white/40 font-mono">// 250GSM DROP</span>
-            </div>
-            <button
-              onClick={onShopNow}
-              className="text-xs font-black text-[#CCFF00] hover:underline font-kvant uppercase"
-            >
-              {t('categories.viewAll')}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-            {[
-              {
-                id: 't-shirts',
-                nameKey: 'categories.tshirts',
-                image: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=500&q=80',
-                badge: '250GSM • متاح',
-                isAvailable: true,
-              },
-              {
-                id: 'hoodies',
-                nameKey: 'categories.hoodies',
-                image: '',
-                badge: 'غير متاح الآن',
-                isAvailable: false,
-              },
-              {
-                id: 'pants',
-                nameKey: 'categories.bottoms',
-                image: '',
-                badge: 'غير متاح الآن',
-                isAvailable: false,
-              },
-              {
-                id: 'limited',
-                nameKey: 'categories.accessories',
-                image: '',
-                badge: 'غير متاح الآن',
-                isAvailable: false,
-              },
-            ].map((cat) => (
-              <div
-                key={cat.id}
-                onClick={() => onSelectCategory ? onSelectCategory(cat.id) : onShopNow()}
-                className={`group cursor-pointer bg-[#141414] hover:bg-[#1C1C1C] border ${
-                  cat.isAvailable ? 'border-[#CCFF00]/40 shadow-lg shadow-[#CCFF00]/5' : 'border-[#222] opacity-75'
-                } rounded-2xl p-4 transition-all duration-300 flex flex-col items-center justify-between text-center relative overflow-hidden`}
-              >
-                <div className="w-full aspect-square max-w-[140px] mb-3 overflow-hidden rounded-xl bg-[#0D0D0D] flex items-center justify-center relative">
-                  {cat.isAvailable && cat.image ? (
-                    <img
-                      src={cat.image}
-                      alt={t(cat.nameKey)}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-[#111] border border-dashed border-[#262626] p-2">
-                      <span className="text-xl text-neutral-600 mb-1">✕</span>
-                      <span className="text-[10px] font-black font-arabic text-neutral-400">غير متاح الآن</span>
-                    </div>
-                  )}
-                  <span className={`absolute top-1 right-1 px-1.5 py-0.5 text-[8px] font-black rounded font-mono ${
-                    cat.isAvailable ? 'bg-[#CCFF00] text-black' : 'bg-red-950/80 text-red-300 border border-red-800/40'
-                  }`}>
-                    {cat.badge}
-                  </span>
-                </div>
-                <div className="space-y-0.5">
-                  <span className="text-sm font-black font-kvant text-white group-hover:text-[#CCFF00] transition">
-                    {t(cat.nameKey)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </section>
   );

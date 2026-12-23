@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Ruler, CheckCircle2 } from 'lucide-react';
 import { GraffitiCrown } from './GraffitiEmblems';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 interface SizeGuideModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
   const [heightCm, setHeightCm] = useState<number>(178);
   const [weightKg, setWeightKg] = useState<number>(72);
   const [fitPreference, setFitPreference] = useState<'regular' | 'oversized' | 'extreme-boxy'>('oversized');
+  useModalBehavior(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -46,11 +48,24 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
   };
 
   const isHoodieOrSweat = category === 'hoodies' || category === 'sweatshirts';
+  const recommendedSize = getRecommendedSize();
+  const recommendedLabel =
+    lang === 'ar'
+      ? recommendedSize
+          .replace('(Oversized)', '(أوفرسايز)')
+          .replace('Oversized Boxy', 'أوفرسايز بوكسي')
+      : recommendedSize;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/90 backdrop-blur-md animate-fade-in pb-safe"
       dir={dir}
+      role="dialog"
+      aria-modal="true"
+      aria-label={lang === 'ar' ? 'دليل المقاسات والقصات' : 'Size & Fit Atelier Guide'}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="bg-[#121212] border border-[#262626] rounded-t-3xl sm:rounded-3xl w-full max-w-2xl h-[92vh] sm:h-auto sm:max-h-[90vh] overflow-y-auto shadow-2xl p-4 sm:p-7 text-white font-arabic">
         {/* Header */}
@@ -64,13 +79,15 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
                 {lang === 'ar' ? 'دليل المقاسات والقصات' : 'Size & Fit Atelier Guide'}
               </h2>
               <p className="text-[11px] text-[#CCFF00] font-mono truncate max-w-[220px] sm:max-w-none">
-                PHILOSTORYA Moroccan Sizing • {productName}
+                {lang === 'ar' ? `مقاسات فيلوستوريا المغربية • ${productName}` : `PHILOSTORYA Moroccan Sizing • ${productName}`}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-2 text-white/60 hover:text-white hover:bg-[#222] rounded-full transition min-h-[40px] min-w-[40px] flex items-center justify-center"
+            aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -148,7 +165,7 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
               </span>
             </div>
             <span className="text-sm font-black text-black bg-[#CCFF00] px-3 py-1 rounded-md font-kvant uppercase">
-              {getRecommendedSize()}
+              {recommendedLabel}
             </span>
           </div>
         </div>
@@ -157,18 +174,18 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
         <div className="space-y-2.5">
           <h3 className="font-bold text-xs sm:text-sm text-white flex items-center justify-between">
             <span>{lang === 'ar' ? 'قياسات القطعة بالسنتمتر (cm)' : 'Garment Measurements (cm)'}</span>
-            <span className="text-[11px] font-mono text-[#CCFF00]">100% Cotton</span>
+            <span className="text-[11px] font-mono text-[#CCFF00]">{lang === 'ar' ? '100% قطن' : '100% Cotton'}</span>
           </h3>
 
           <div className="overflow-x-auto rounded-xl border border-[#262626] bg-[#161616]">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-[#1F1F1F] text-[#CCFF00] font-kvant uppercase text-[10px] sm:text-[11px]">
                 <tr>
-                  <th className="p-2.5 sm:p-3">Size</th>
-                  <th className="p-2.5 sm:p-3">Chest (cm)</th>
-                  <th className="p-2.5 sm:p-3">Length (cm)</th>
-                  <th className="p-2.5 sm:p-3">Shoulder (cm)</th>
-                  <th className="p-2.5 sm:p-3">Sleeve (cm)</th>
+                  <th className="p-2.5 sm:p-3">{lang === 'ar' ? 'المقاس' : 'Size'}</th>
+                  <th className="p-2.5 sm:p-3">{lang === 'ar' ? 'الصدر (سم)' : 'Chest (cm)'}</th>
+                  <th className="p-2.5 sm:p-3">{lang === 'ar' ? 'الطول (سم)' : 'Length (cm)'}</th>
+                  <th className="p-2.5 sm:p-3">{lang === 'ar' ? 'الكتف (سم)' : 'Shoulder (cm)'}</th>
+                  <th className="p-2.5 sm:p-3">{lang === 'ar' ? 'الكم (سم)' : 'Sleeve (cm)'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#222] text-white/80 font-mono text-[11px]">
@@ -187,7 +204,7 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
                   <td className="p-2.5 sm:p-3">{isHoodieOrSweat ? '64 cm' : '24 cm'}</td>
                 </tr>
                 <tr className="hover:bg-[#1A1A1A] transition bg-[#CCFF00]/5">
-                  <td className="p-2.5 sm:p-3 font-black text-[#CCFF00] font-kvant">L (Best)</td>
+                  <td className="p-2.5 sm:p-3 font-black text-[#CCFF00] font-kvant">L{lang === 'ar' ? ' (الأفضل)' : ' (Best)'}</td>
                   <td className="p-2.5 sm:p-3 font-semibold text-white">64 cm</td>
                   <td className="p-2.5 sm:p-3 font-semibold text-white">77 cm</td>
                   <td className="p-2.5 sm:p-3 font-semibold text-white">62 cm</td>
@@ -221,6 +238,7 @@ export const SizeGuideModal: React.FC<SizeGuideModalProps> = ({
 
         <div className="mt-4 sm:mt-6 flex justify-end">
           <button
+            type="button"
             onClick={onClose}
             className="w-full sm:w-auto px-6 py-3 bg-[#CCFF00] hover:bg-[#B8E600] text-black font-black uppercase text-xs sm:text-sm rounded-xl transition shadow-md min-h-[44px] touch-manipulation"
           >

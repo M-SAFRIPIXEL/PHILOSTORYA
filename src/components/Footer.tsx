@@ -35,7 +35,7 @@ export const Footer: React.FC<FooterProps> = ({
   ];
 
   return (
-    <footer className="bg-[#080808] text-white pt-16 pb-12 border-t border-[#1C1C1C]">
+    <footer className="bg-[#080808] text-white pt-16 pb-28 xl:pb-12 border-t border-[#1C1C1C]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Main 4-Column Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 pb-12 border-b border-[#1C1C1C]">
@@ -57,7 +57,7 @@ export const Footer: React.FC<FooterProps> = ({
                 )}
               </div>
             </div>
-            <p className="text-xs sm:text-sm text-white/60 leading-relaxed max-w-sm font-arabic" dir="rtl">
+            <p className="text-xs sm:text-sm text-white/60 leading-relaxed max-w-sm font-arabic" dir={dir}>
               {t('brand.description')}
             </p>
             <div className="flex items-center gap-2 text-xs text-[#CCFF00] font-semibold font-arabic">
@@ -69,21 +69,21 @@ export const Footer: React.FC<FooterProps> = ({
                 href="https://wa.me/212710960721"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-3 py-2 bg-[#141414] border border-[#222] hover:border-[#CCFF00] hover:text-[#CCFF00] rounded-xl text-xs text-white/70 transition"
-                aria-label="Contact PHILOSTORYA on WhatsApp"
+                className="inline-flex items-center gap-2 px-3 py-2 bg-[#141414] border border-[#222] hover:border-[#CCFF00] hover:text-[#CCFF00] rounded-xl text-xs text-white/70 transition min-h-[40px]"
+                aria-label={lang === 'ar' ? 'تواصل مع فيلوستوريا عبر واتساب' : 'Contact PHILOSTORYA on WhatsApp'}
               >
                 <MessageCircle className="w-4 h-4 text-[#CCFF00] shrink-0" />
-                <span className="font-mono">{t('brand.whatsapp')}</span>
+                <span className="font-mono" dir="ltr">{t('brand.whatsapp')}</span>
               </a>
               <a
                 href="https://www.instagram.com/philostorya/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-3 py-2 bg-[#141414] border border-[#222] hover:border-[#CCFF00] hover:text-[#CCFF00] rounded-xl text-xs text-white/70 transition"
-                aria-label="Follow PHILOSTORYA on Instagram"
+                className="inline-flex items-center gap-2 px-3 py-2 bg-[#141414] border border-[#222] hover:border-[#CCFF00] hover:text-[#CCFF00] rounded-xl text-xs text-white/70 transition min-h-[40px]"
+                aria-label={lang === 'ar' ? 'تابع فيلوستوريا على إنستغرام' : 'Follow PHILOSTORYA on Instagram'}
               >
                 <Instagram className="w-4 h-4 text-[#CCFF00] shrink-0" />
-                <span className="font-mono">@philostorya</span>
+                <span className="font-mono" dir="ltr">@philostorya</span>
               </a>
             </div>
           </div>
@@ -100,8 +100,9 @@ export const Footer: React.FC<FooterProps> = ({
               {navItems.map((item) => (
                 <li key={item.sectionId}>
                   <button
+                    type="button"
                     onClick={() => onNavigateSection(item.sectionId)}
-                    className="hover:text-[#CCFF00] transition cursor-pointer flex items-center justify-between w-full text-right"
+                    className="hover:text-[#CCFF00] transition cursor-pointer flex items-center justify-between w-full text-start min-h-[30px]"
                   >
                     <span>{t(item.key)}</span>
                   </button>
@@ -175,8 +176,9 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="flex items-center gap-4 text-[11px] font-mono">
             {isAdmin && onOpenAdmin && (
               <button
+                type="button"
                 onClick={onOpenAdmin}
-                className="text-white/40 hover:text-[#CCFF00] transition flex items-center gap-1 font-arabic"
+                className="text-white/40 hover:text-[#CCFF00] transition flex items-center gap-1 font-arabic min-h-[32px]"
               >
                 <span>{t('footer.adminPortal')}</span>
               </button>

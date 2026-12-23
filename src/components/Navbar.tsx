@@ -54,6 +54,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMobileMenuOpen]);
+
   const navLinks = [
     { key: 'nav.home', sectionId: 'hero' },
     { key: 'nav.drops', sectionId: 'shop', badgeKey: 'nav.dropsBadge' },
@@ -88,22 +102,25 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4">
             
-            {/* Left for Mobile: Hamburger Button */}
-            <div className="flex items-center lg:hidden shrink-0">
+            {/* Left for Mobile/Tablet: Hamburger Button */}
+            <div className="flex items-center xl:hidden shrink-0">
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(true)}
                 className="min-h-[44px] min-w-[44px] p-2 text-white hover:text-[#CCFF00] hover:bg-[#1A1A1A] rounded-xl transition flex items-center justify-center touch-manipulation active:scale-95"
-                aria-label="Open menu"
+                aria-label={t('nav.menu')}
+                aria-expanded={isMobileMenuOpen}
               >
                 <Menu className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
             </div>
 
-            {/* Brand Logo & Full Brand Name: Guaranteed full visibility on Desktop and Mobile */}
-            <div
+            {/* Brand Logo & Full Brand Name */}
+            <button
+              type="button"
               onClick={() => onNavigateSection('hero')}
-              className="cursor-pointer group flex items-center gap-2 sm:gap-3 select-none touch-manipulation shrink-0 whitespace-nowrap py-1"
+              className="cursor-pointer group flex items-center gap-2 sm:gap-3 select-none touch-manipulation shrink-0 whitespace-nowrap py-1 bg-transparent"
+              aria-label={t('brand.nameEn')}
             >
               <DerbLogo className="h-6 sm:h-7 lg:h-8 w-auto group-hover:scale-105 transition-transform drop-shadow-[0_0_12px_rgba(204,255,0,0.3)] shrink-0" />
               {lang === 'ar' ? (
@@ -111,25 +128,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {t('brand.name')}
                 </span>
               ) : (
-                <span className="text-xl sm:text-2xl lg:text-[28px] font-black font-kvant tracking-tight text-white group-hover:text-[#CCFF00] transition-colors whitespace-nowrap inline-block">
+                <span className="text-xl sm:text-2xl xl:text-[26px] font-black font-kvant tracking-tight text-white group-hover:text-[#CCFF00] transition-colors whitespace-nowrap inline-block">
                   {t('brand.nameEn')}
                 </span>
               )}
-            </div>
+            </button>
 
             {/* Center: Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center justify-center gap-4 xl:gap-6 flex-1 text-sm text-white/80" dir={dir}>
+            <nav className="hidden xl:flex items-center justify-center gap-3 2xl:gap-5 flex-1 text-sm text-white/80" dir={dir}>
               {navLinks.map((link) => (
                 <button
                   key={link.sectionId}
+                  type="button"
                   onClick={() => onNavigateSection(link.sectionId)}
-                  className="hover:text-[#CCFF00] transition-colors relative py-1.5 flex items-center gap-1.5 font-arabic text-[13px] xl:text-[14px] font-bold tracking-normal group whitespace-nowrap"
+                  className="hover:text-[#CCFF00] transition-colors relative py-1.5 flex items-center gap-1.5 font-arabic text-[13px] font-bold tracking-normal group whitespace-nowrap"
                 >
                   <span className="group-hover:translate-y-[-1px] transition-transform">{t(link.key)}</span>
                   {link.badgeKey && (
-                    <span className="px-1.5 py-0.5 text-[9px] font-black uppercase bg-[#CCFF00] text-black rounded-sm leading-none font-arabic">
-                      {t(link.badgeKey)}
-                    </span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#CCFF00] shadow-[0_0_8px_rgba(204,255,0,0.8)]" aria-hidden="true" />
                   )}
                   <span className="absolute bottom-0 inset-x-0 h-[2px] bg-[#CCFF00] scale-x-0 group-hover:scale-x-100 transition-transform origin-center rounded-full" />
                 </button>
@@ -137,34 +153,35 @@ export const Navbar: React.FC<NavbarProps> = ({
             </nav>
 
             {/* Right: Actions */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2 shrink-0">
               {/* Fast Language Switcher (Mobile & Desktop) */}
               <button
                 type="button"
                 onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
                 className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-[#141414] border border-[#262626] hover:border-[#CCFF00]/50 text-white/90 hover:text-[#CCFF00] text-[11px] sm:text-xs font-bold transition font-arabic min-h-[36px] sm:min-h-[38px] touch-manipulation active:scale-95"
                 title={lang === 'ar' ? 'Switch to English' : 'تبديل للعربية'}
+                aria-label={lang === 'ar' ? 'Switch to English' : 'تبديل للعربية'}
               >
                 <Globe className="w-3.5 h-3.5 text-[#CCFF00] shrink-0" />
                 <span className="font-bold">{lang === 'ar' ? 'EN' : 'عربي'}</span>
               </button>
 
-              {/* Search (Desktop only - mobile uses bottom nav) */}
+              {/* Search (Desktop only - mobile/tablet uses bottom nav) */}
               <button
                 type="button"
                 onClick={onOpenSearch}
-                className="hidden sm:flex p-2.5 rounded-full text-white/80 hover:text-[#CCFF00] hover:bg-[#1A1A1A] transition min-h-[44px] min-w-[44px] items-center justify-center"
+                className="hidden xl:flex p-2.5 rounded-full text-white/80 hover:text-[#CCFF00] hover:bg-[#1A1A1A] transition min-h-[44px] min-w-[44px] items-center justify-center"
                 aria-label={t('action.search')}
                 title={t('action.search')}
               >
                 <Search className="w-5 h-5" />
               </button>
 
-              {/* Track Orders */}
+              {/* Track Orders (Desktop) */}
               <button
                 type="button"
                 onClick={onOpenOrders}
-                className="hidden sm:flex p-2.5 rounded-full text-white/80 hover:text-[#CCFF00] hover:bg-[#1A1A1A] transition min-h-[44px] min-w-[44px] items-center justify-center"
+                className="hidden xl:flex p-2.5 rounded-full text-white/80 hover:text-[#CCFF00] hover:bg-[#1A1A1A] transition min-h-[44px] min-w-[44px] items-center justify-center"
                 aria-label={t('action.track')}
                 title={t('action.track')}
               >
@@ -175,13 +192,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenWishlist}
-                className="hidden sm:flex relative p-2.5 rounded-full text-white/80 hover:text-[#CCFF00] hover:bg-[#1A1A1A] transition min-h-[44px] min-w-[44px] items-center justify-center"
+                className="hidden xl:flex relative p-2.5 rounded-full text-white/80 hover:text-[#CCFF00] hover:bg-[#1A1A1A] transition min-h-[44px] min-w-[44px] items-center justify-center"
                 aria-label={t('action.wishlist')}
                 title={t('action.wishlist')}
               >
                 <Heart className="w-5 h-5" />
                 {wishlistCount > 0 && (
-                  <span className="absolute top-1 right-1 w-4 h-4 bg-[#CCFF00] text-black rounded-full text-[10px] font-black flex items-center justify-center">
+                  <span className="absolute top-1 end-1 w-4 h-4 bg-[#CCFF00] text-black rounded-full text-[10px] font-black flex items-center justify-center">
                     {wishlistCount}
                   </span>
                 )}
@@ -191,8 +208,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="relative">
                 {user ? (
                   <button
+                    type="button"
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                     className="p-1 sm:p-1.5 rounded-full border border-[#333] hover:border-[#CCFF00] transition flex items-center gap-1.5 bg-[#161616] min-h-[38px] min-w-[38px] justify-center"
+                    aria-label={user.displayName || t('user.member')}
+                    aria-expanded={isUserMenuOpen}
                   >
                     {user.photoURL ? (
                       <img
@@ -206,8 +226,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </button>
                 ) : (
                   <button
+                    type="button"
                     onClick={login}
-                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-[#1A1A1A] hover:bg-[#252525] border border-[#333] hover:border-[#CCFF00] text-white/90 hover:text-[#CCFF00] rounded-xl text-xs font-bold transition font-arabic min-h-[38px]"
+                    className="hidden sm:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 bg-[#1A1A1A] hover:bg-[#252525] border border-[#333] hover:border-[#CCFF00] text-white/90 hover:text-[#CCFF00] rounded-xl text-xs font-bold transition font-arabic min-h-[38px]"
                   >
                     <LogIn className="w-3.5 h-3.5 text-[#CCFF00]" />
                     <span>{t('action.signIn')}</span>
@@ -216,7 +237,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                 {/* User Dropdown */}
                 {user && isUserMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-52 bg-[#161616] border border-[#2A2A2A] rounded-2xl p-2 shadow-2xl z-50 text-xs space-y-1 animate-fade-in font-arabic" dir={dir}>
+                  <div className="absolute end-0 mt-2 w-52 bg-[#161616] border border-[#2A2A2A] rounded-2xl p-2 shadow-2xl z-50 text-xs space-y-1 animate-fade-in font-arabic" dir={dir}>
                     <div className="p-2 border-b border-[#242424]">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-white block truncate">
@@ -235,11 +256,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                     {isAdmin && (
                       <button
+                        type="button"
                         onClick={() => {
                           setIsUserMenuOpen(false);
                           onOpenAdmin();
                         }}
-                        className="w-full text-right p-2 rounded-lg bg-[#CCFF00]/10 hover:bg-[#CCFF00]/20 text-[#CCFF00] font-black flex items-center gap-2 border border-[#CCFF00]/30 transition"
+                        className="w-full text-start p-2 rounded-lg bg-[#CCFF00]/10 hover:bg-[#CCFF00]/20 text-[#CCFF00] font-black flex items-center gap-2 border border-[#CCFF00]/30 transition"
                       >
                         <ShieldCheck className="w-4 h-4 text-[#CCFF00]" />
                         <span>{t('action.admin')}</span>
@@ -247,22 +269,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                     )}
 
                     <button
+                      type="button"
                       onClick={() => {
                         setIsUserMenuOpen(false);
                         onOpenOrders();
                       }}
-                      className="w-full text-right p-2 rounded-lg hover:bg-[#222] text-white flex items-center gap-2"
+                      className="w-full text-start p-2 rounded-lg hover:bg-[#222] text-white flex items-center gap-2"
                     >
                       <Package className="w-4 h-4 text-[#CCFF00]" />
                       <span>{t('action.myOrders')}</span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => {
                         setIsUserMenuOpen(false);
                         logout();
                       }}
-                      className="w-full text-right p-2 rounded-lg hover:bg-red-950/40 text-red-400 flex items-center gap-2"
+                      className="w-full text-start p-2 rounded-lg hover:bg-red-950/40 text-red-400 flex items-center gap-2"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>{t('action.signOut')}</span>
@@ -276,30 +300,31 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAdmin}
-                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-[#181818] to-[#222] hover:border-[#CCFF00] border border-[#CCFF00]/50 text-[#CCFF00] font-black text-xs rounded-xl shadow-lg transition active:scale-95 font-arabic group min-h-[38px]"
+                  className="hidden xl:flex items-center gap-1.5 p-2 2xl:px-2.5 2xl:py-1.5 bg-gradient-to-r from-[#181818] to-[#222] hover:border-[#CCFF00] border border-[#CCFF00]/50 text-[#CCFF00] font-black text-xs rounded-xl shadow-lg transition active:scale-95 font-arabic group min-h-[38px] min-w-[38px] justify-center"
                   title={t('action.adminPanel')}
+                  aria-label={t('action.adminPanel')}
                 >
                   <ShieldCheck className="w-4 h-4 text-[#CCFF00] group-hover:scale-110 transition-transform" />
-                  <span className="font-mono text-[11px] font-bold">ADMIN</span>
+                  <span className="hidden 2xl:inline font-mono text-[11px] font-bold">ADMIN</span>
                 </button>
               )}
 
-              {/* Shopping Bag Button */}
+              {/* Shopping Bag Button (Desktop; mobile/tablet uses the bottom nav bag) */}
               <button
                 type="button"
                 onClick={onOpenCart}
-                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 bg-[#CCFF00] hover:bg-[#B8E600] text-black font-black text-xs rounded-xl shadow-lg hover:shadow-[#CCFF00]/20 transition active:scale-95 font-arabic font-extrabold min-h-[38px] sm:min-h-[42px] touch-manipulation"
-                aria-label="Shopping Bag"
+                className="hidden xl:flex items-center gap-2 px-3.5 py-2 bg-[#CCFF00] hover:bg-[#B8E600] text-black font-black text-xs rounded-xl shadow-lg hover:shadow-[#CCFF00]/20 transition active:scale-95 font-arabic font-extrabold min-h-[42px] touch-manipulation"
+                aria-label={`${t('action.cart')}${cartCount > 0 ? ` (${cartCount})` : ''}`}
               >
                 <div className="relative">
                   <ShoppingBag className="w-4 h-4" />
                   {cartCount > 0 && (
-                    <span className="absolute -top-2 -right-2 w-4 h-4 bg-black text-[#CCFF00] rounded-full text-[9px] font-black flex items-center justify-center font-sans">
+                    <span className="absolute -top-2 -end-2 w-4 h-4 bg-black text-[#CCFF00] rounded-full text-[9px] font-black flex items-center justify-center font-sans">
                       {cartCount}
                     </span>
                   )}
                 </div>
-                <span className="hidden sm:inline">
+                <span>
                   {cartTotalMAD > 0
                     ? `${cartTotalMAD} ${t('currency.mad')}`
                     : t('action.cart')}
@@ -310,10 +335,15 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </header>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile / Tablet Drawer Menu */}
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md lg:hidden flex">
-          <div className="w-4/5 max-w-sm bg-[#121212] h-full shadow-2xl p-5 sm:p-6 flex flex-col justify-between text-white border-r border-[#262626] animate-fade-in pb-safe overflow-y-auto" dir={dir}>
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md xl:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('nav.menu')}
+        >
+          <div className="w-4/5 max-w-sm bg-[#121212] h-full shadow-2xl p-5 sm:p-6 flex flex-col justify-between text-white border-e border-[#262626] animate-fade-in pb-safe overflow-y-auto rtl:border-e-0 rtl:border-s rtl:border-[#262626]" dir={dir}>
             <div>
               {/* Drawer Header */}
               <div className="flex items-center justify-between pb-4 border-b border-[#222]">
@@ -326,9 +356,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <DerbLogo className="h-6 w-auto drop-shadow-[0_0_10px_rgba(204,255,0,0.25)]" />
                 </div>
                 <button
+                  type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="p-2 text-white/70 hover:text-white hover:bg-[#222] rounded-xl min-h-[44px] min-w-[44px] flex items-center justify-center touch-manipulation active:scale-95"
-                  aria-label="Close menu"
+                  aria-label={t('action.close')}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -339,7 +370,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="text-xs text-white/60 font-arabic font-bold">{t('lang.label')}</span>
                 <div className="flex items-center gap-1 bg-[#1A1A1A] p-1 rounded-lg border border-[#333]">
                   <button
+                    type="button"
                     onClick={() => setLang('ar')}
+                    aria-pressed={lang === 'ar'}
                     className={`px-3 py-1.5 text-xs rounded font-arabic font-bold transition min-h-[36px] ${
                       lang === 'ar' ? 'bg-[#CCFF00] text-black' : 'text-white/70 hover:text-white'
                     }`}
@@ -347,7 +380,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {t('lang.arabic')}
                   </button>
                   <button
+                    type="button"
                     onClick={() => setLang('en')}
+                    aria-pressed={lang === 'en'}
                     className={`px-3 py-1.5 text-xs rounded font-sans font-bold transition min-h-[36px] ${
                       lang === 'en' ? 'bg-[#CCFF00] text-black' : 'text-white/70 hover:text-white'
                     }`}
@@ -370,12 +405,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <span className="text-[10px] text-white/50">{user.email}</span>
                       </div>
                     </div>
-                    <button onClick={logout} className="text-xs text-red-400 font-bold p-2 min-h-[44px] font-arabic">
+                    <button type="button" onClick={logout} className="text-xs text-red-400 font-bold p-2 min-h-[44px] font-arabic">
                       {t('action.signOut')}
                     </button>
                   </div>
                 ) : (
                   <button
+                    type="button"
                     onClick={login}
                     className="w-full py-3 bg-[#1F1F1F] border border-[#333] text-[#CCFF00] font-black text-xs rounded-xl flex items-center justify-center gap-2 font-arabic min-h-[44px]"
                   >
@@ -388,11 +424,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               <nav className="py-3 space-y-1 font-arabic">
                 {isAdmin && (
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMobileMenuOpen(false);
                       onOpenAdmin();
                     }}
-                    className="w-full text-right py-3 text-sm font-black text-black bg-[#CCFF00] hover:bg-[#b8e600] transition flex items-center justify-between px-3.5 rounded-xl shadow-lg shadow-[#CCFF00]/10 min-h-[44px]"
+                    className="w-full text-start py-3 text-sm font-black text-black bg-[#CCFF00] hover:bg-[#b8e600] transition flex items-center justify-between px-3.5 rounded-xl shadow-lg shadow-[#CCFF00]/10 min-h-[44px]"
                   >
                     <span className="flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-black" />
@@ -405,11 +442,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
 
                 <button
+                  type="button"
                   onClick={() => {
                     setIsMobileMenuOpen(false);
                     onOpenOrders();
                   }}
-                  className="w-full text-right py-3 text-sm font-black text-[#CCFF00] hover:text-white transition flex items-center justify-between bg-[#181818] px-3.5 rounded-xl border border-[#282828] min-h-[44px]"
+                  className="w-full text-start py-3 text-sm font-black text-[#CCFF00] hover:text-white transition flex items-center justify-between bg-[#181818] px-3.5 rounded-xl border border-[#282828] min-h-[44px]"
                 >
                   <span className="flex items-center gap-2">
                     <Package className="w-4 h-4 text-[#CCFF00]" />
@@ -421,11 +459,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {navLinks.map((link) => (
                   <button
                     key={link.sectionId}
+                    type="button"
                     onClick={() => {
                       setIsMobileMenuOpen(false);
                       onNavigateSection(link.sectionId);
                     }}
-                    className="w-full text-right py-3 px-3.5 text-sm font-bold text-white hover:text-[#CCFF00] hover:bg-[#181818] rounded-xl transition flex items-center justify-between min-h-[44px]"
+                    className="w-full text-start py-3 px-3.5 text-sm font-bold text-white hover:text-[#CCFF00] hover:bg-[#181818] rounded-xl transition flex items-center justify-between min-h-[44px]"
                   >
                     <div className="flex items-center gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#CCFF00]/40 group-hover:bg-[#CCFF00]" />

@@ -2,6 +2,13 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { Product, ProductColor, CartItem } from '../types';
 import { PRODUCTS_DATA } from '../data/products';
 import { useAuth } from './AuthContext';
+import { useLanguage } from './LanguageContext';
+import {
+  cleanProductText,
+  getProductColors,
+  getProductName,
+  getProductSizes,
+} from '../lib/productDisplay';
 import {
   syncUserCart,
   fetchUserCart,
@@ -51,6 +58,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  const { lang, t } = useLanguage();
 
   const [products, setProducts] = useState<Product[]>(PRODUCTS_DATA);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -158,8 +166,10 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const handleAddToCart = useCallback(
     (product: Product, size?: string, color?: ProductColor, quantity: number = 1) => {
-      const chosenSize = size || product.sizes[1] || product.sizes[0];
-      const chosenColor = color || product.colors[0];
+      const sizes = getProductSizes(product);
+      const colors = getProductColors(product, lang);
+      const chosenSize = size || sizes[1] || sizes[0] || 'M';
+      const chosenColor = color || colors[0];
       const itemId = `${product.id}-${chosenSize}-${chosenColor.name}`;
 
       setCart((prev) => {
@@ -176,9 +186,10 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
       });
 
-      showToast(`Added ${product.name} (${chosenSize}) to your bag!`);
+      const displayName = getProductName(product, lang) || cleanProductText(product.name);
+      showToast(t('toast.added').replace('{name}', displayName).replace('{size}', chosenSize));
     },
-    [showToast]
+    [showToast, lang, t]
   );
 
   const handleUpdateCartQuantity = useCallback((itemId: string, newQuantity: number) => {
@@ -201,18 +212,19 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const handleToggleWishlist = useCallback(
     (product: Product) => {
+      const displayName = getProductName(product, lang) || cleanProductText(product.name);
       setWishlistIds((prev) => {
         const isAlready = prev.includes(product.id);
         if (isAlready) {
-          showToast(`Removed ${product.name} from saved grails`);
+          showToast(t('toast.wishlistRemoved').replace('{name}', displayName));
           return prev.filter((id) => id !== product.id);
         } else {
-          showToast(`Saved ${product.name} to wishlist ⚡`);
+          showToast(t('toast.wishlistSaved').replace('{name}', displayName));
           return [...prev, product.id];
         }
       });
     },
-    [showToast]
+    [showToast, lang, t]
   );
 
   const handleApplyPromo = useCallback(

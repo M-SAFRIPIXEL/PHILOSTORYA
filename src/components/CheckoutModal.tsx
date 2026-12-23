@@ -17,6 +17,7 @@ import { MOROCCAN_CITIES } from '../data/products';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { createOrderInFirestore } from '../lib/firebaseService';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -54,6 +55,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setFullName(user.displayName);
     }
   }, [user]);
+
+  useModalBehavior(isOpen, () => {
+    if (!isSubmitting) onClose();
+  });
 
   if (!isOpen) return null;
 
@@ -150,6 +155,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     <div
       className="fixed inset-0 z-50 overflow-y-auto bg-black/90 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6 animate-fade-in"
       dir={dir}
+      role="dialog"
+      aria-modal="true"
+      aria-label={completedOrder ? t('checkout.successTitle') : t('checkout.title')}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) onClose();
+      }}
     >
       <div className="bg-[#121212] border border-[#262626] rounded-t-3xl sm:rounded-3xl w-full max-w-3xl h-[95vh] sm:h-auto sm:max-h-[92vh] flex flex-col shadow-2xl p-4 sm:p-7 text-white overflow-hidden pb-safe">
         {/* Header */}
@@ -170,6 +181,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-2 text-white/60 hover:text-white hover:bg-[#222] rounded-full transition min-h-[40px] min-w-[40px] flex items-center justify-center"
             aria-label={t('action.close')}
@@ -201,7 +213,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <span className="text-[11px] text-white/50 block">
                     {t('checkout.trackingCode')}
                   </span>
-                  <span className="text-base sm:text-lg font-black text-[#CCFF00] tracking-wider font-mono">
+                  <span className="text-base sm:text-lg font-black text-[#CCFF00] tracking-wider font-mono block" dir="ltr">
                     {completedOrder.trackingNumber}
                   </span>
                 </div>
@@ -227,7 +239,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </div>
                   <div>
                     <span className="text-white/50 block">{t('checkout.phoneLabel')}</span>
-                    <span className="font-bold text-white font-mono">{completedOrder.shippingDetails.phone}</span>
+                    <span className="font-bold text-white font-mono" dir="ltr">{completedOrder.shippingDetails.phone}</span>
                   </div>
                   <div>
                     <span className="text-white/50 block">{t('checkout.destination')}</span>
@@ -260,7 +272,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <a
                   href={`https://wa.me/212710960721?text=${encodeURIComponent(
-                    `Salam PHILOSTORYA, I just placed order ${completedOrder.trackingNumber} for ${completedOrder.totalMAD} MAD.`
+                    lang === 'ar'
+                      ? `سلام فيلوستوريا، لقد أكدت طلبي رقم ${completedOrder.trackingNumber} بمبلغ ${completedOrder.totalMAD} درهم.`
+                      : `Salam PHILOSTORYA, I just placed order ${completedOrder.trackingNumber} for ${completedOrder.totalMAD} MAD.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -289,35 +303,40 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-white/80 block mb-1">
+                    <label htmlFor="checkout-full-name" className="text-xs font-bold text-white/80 block mb-1">
                       {t('checkout.fullName')}
                     </label>
                     <div className="relative">
-                      <User className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <User className="w-4 h-4 text-white/40 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                       <input
+                        id="checkout-full-name"
                         type="text"
                         required
+                        autoComplete="name"
                         placeholder={t('checkout.fullNamePlaceholder')}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 bg-[#181818] border border-[#2A2A2A] rounded-xl text-xs font-medium text-white focus:outline-none focus:border-[#CCFF00] min-h-[42px]"
+                        className="w-full ps-9 pe-3 py-2.5 bg-[#181818] border border-[#2A2A2A] rounded-xl text-xs font-medium text-white focus:outline-none focus:border-[#CCFF00] min-h-[42px]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-white/80 block mb-1">
+                    <label htmlFor="checkout-phone" className="text-xs font-bold text-white/80 block mb-1">
                       {t('checkout.phone')}
                     </label>
                     <div className="relative">
-                      <Phone className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Phone className="w-4 h-4 text-white/40 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                       <input
+                        id="checkout-phone"
                         type="tel"
                         required
+                        autoComplete="tel"
+                        dir="ltr"
                         placeholder={t('checkout.phonePlaceholder')}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 bg-[#181818] border border-[#2A2A2A] rounded-xl text-xs font-medium text-white focus:outline-none focus:border-[#CCFF00] min-h-[42px] font-mono"
+                        className="w-full ps-9 pe-3 py-2.5 bg-[#181818] border border-[#2A2A2A] rounded-xl text-xs font-medium text-white focus:outline-none focus:border-[#CCFF00] min-h-[42px] font-mono text-start"
                       />
                     </div>
                   </div>
@@ -325,10 +344,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-white/80 block mb-1">
+                    <label htmlFor="checkout-city" className="text-xs font-bold text-white/80 block mb-1">
                       {t('checkout.city')}
                     </label>
                     <select
+                      id="checkout-city"
                       value={selectedCityName}
                       onChange={(e) => setSelectedCityName(e.target.value)}
                       className="w-full p-2.5 bg-[#181818] border border-[#2A2A2A] rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-[#CCFF00] min-h-[42px] cursor-pointer"
@@ -342,13 +362,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-white/80 block mb-1">
+                    <label htmlFor="checkout-address" className="text-xs font-bold text-white/80 block mb-1">
                       {t('checkout.address')}
                     </label>
                     <input
+                      id="checkout-address"
                       type="text"
                       required
-                      placeholder="Quartier, Boulevard, Rue, N° d'appartement"
+                      autoComplete="street-address"
+                      placeholder={lang === 'ar' ? 'الحي، الشارع، رقم المنزل/الشقة' : 'Quartier, Boulevard, Rue, N° d\'appartement'}
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       className="w-full p-2.5 bg-[#181818] border border-[#2A2A2A] rounded-xl text-xs font-medium text-white focus:outline-none focus:border-[#CCFF00] min-h-[42px]"
@@ -357,10 +379,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-white/80 block mb-1">
+                  <label htmlFor="checkout-notes" className="text-xs font-bold text-white/80 block mb-1">
                     {t('checkout.deliveryNotes')}
                   </label>
                   <input
+                    id="checkout-notes"
                     type="text"
                     placeholder={t('checkout.deliveryNotesPlaceholder')}
                     value={deliveryNotes}
@@ -391,7 +414,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               {/* Step 3: Order Breakdown */}
               <div className="p-3.5 sm:p-4 bg-[#181818] rounded-2xl border border-[#2A2A2A] space-y-2 text-xs">
                 <div className="flex justify-between">
-                  <span>{t('cart.subtotal')} ({items.length} items)</span>
+                  <span>{t('cart.subtotal')} ({items.length} {t('product.pcs')})</span>
                   <span className="font-bold text-white font-mono">{subtotal} {t('currency.mad')}</span>
                 </div>
                 {discountAmount > 0 && (
@@ -413,7 +436,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
 
               {submitError && (
-                <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-red-300 text-xs text-center">
+                <div role="alert" className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-red-300 text-xs text-center">
                   {submitError}
                 </div>
               )}
@@ -432,7 +455,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       {t('checkout.confirmBtn')} ({total} {t('currency.mad')} •{' '}
                       {t('checkout.codTitle')})
                     </span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </>
                 )}
               </button>

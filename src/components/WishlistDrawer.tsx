@@ -3,6 +3,13 @@ import { X, Heart, ShoppingBag, Trash2 } from 'lucide-react';
 import { Product } from '../types';
 import { DerbLogo } from './DerbLogo';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
+import {
+  getFabricLine,
+  getProductImage,
+  getProductName,
+} from '../lib/productDisplay';
+import { SafeImage } from './SafeImage';
 
 interface WishlistDrawerProps {
   isOpen: boolean;
@@ -22,6 +29,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
   onAddToCart,
 }) => {
   const { t, lang, dir } = useLanguage();
+  useModalBehavior(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -29,8 +37,14 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
     <div
       className="fixed inset-0 z-50 overflow-hidden bg-black/85 backdrop-blur-sm flex justify-end animate-fade-in"
       dir={dir}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('wishlist.title')}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full sm:max-w-md bg-[#121212] h-full shadow-2xl flex flex-col border-l border-[#262626] text-white pb-safe">
+      <div className="w-full sm:max-w-md bg-[#121212] h-full shadow-2xl flex flex-col border-s border-[#262626] text-white pb-safe">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-[#222] flex items-center justify-between bg-[#161616] shrink-0 font-arabic">
           <div className="flex items-center gap-2.5">
@@ -42,11 +56,12 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                 {t('wishlist.title')}
               </h2>
               <p className="text-[11px] text-[#CCFF00] font-mono">
-                {wishlist.length} {wishlist.length === 1 ? 'Piece' : 'Pieces'}
+                {wishlist.length} {t('product.pcs')}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-2.5 text-white/60 hover:text-white hover:bg-[#222] rounded-full transition min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label={t('action.close')}
@@ -69,6 +84,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                 </p>
               </div>
               <button
+                type="button"
                 onClick={onClose}
                 className="px-6 py-3 bg-[#CCFF00] text-black font-black text-xs uppercase rounded-xl shadow-md hover:bg-[#B8E600] transition min-h-[44px] touch-manipulation"
               >
@@ -76,65 +92,80 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
               </button>
             </div>
           ) : (
-            wishlist.map((product) => (
-              <div
-                key={product.id}
-                className="flex gap-3 p-3 bg-[#181818] rounded-xl border border-[#262626] shadow-sm relative group"
-              >
-                <img
-                  src={product.images[0]}
-                  alt={product.name}
-                  onClick={() => {
-                    onSelectProduct(product);
-                    onClose();
-                  }}
-                  className="w-16 h-20 sm:w-18 sm:h-22 object-cover rounded-lg bg-[#0A0A0A] cursor-pointer flex-shrink-0"
-                />
+            wishlist.map((product) => {
+              const name = getProductName(product, lang);
+              const fabric = getFabricLine(product, lang);
+              const image = getProductImage(product);
+              return (
+                <div
+                  key={product.id}
+                  className="flex gap-3 p-3 bg-[#181818] rounded-xl border border-[#262626] shadow-sm relative group"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectProduct(product);
+                      onClose();
+                    }}
+                    className="shrink-0 rounded-lg overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CCFF00]"
+                    aria-label={name}
+                  >
+                    <SafeImage
+                      src={image}
+                      alt={name}
+                      className="w-16 h-20 sm:w-18 sm:h-22 object-cover bg-[#0A0A0A]"
+                    />
+                  </button>
 
-                <div className="flex-1 flex flex-col justify-between min-w-0 font-arabic">
-                  <div>
-                    <div className="flex justify-between items-start">
-                      <h4
-                        onClick={() => {
-                          onSelectProduct(product);
-                          onClose();
-                        }}
-                        className="font-bold text-xs text-white truncate pr-2 pl-2 cursor-pointer hover:text-[#CCFF00]"
-                      >
-                        {lang === 'ar' ? product.arabicName : product.name}
-                      </h4>
+                  <div className="flex-1 flex flex-col justify-between min-w-0 font-arabic">
+                    <div>
+                      <div className="flex justify-between items-start gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectProduct(product);
+                            onClose();
+                          }}
+                          className="font-bold text-xs text-white truncate text-start cursor-pointer hover:text-[#CCFF00] transition flex-1 min-h-[28px]"
+                        >
+                          {name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveFromWishlist(product)}
+                          className="text-white/40 hover:text-red-400 transition p-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center shrink-0"
+                          aria-label={t('action.remove')}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {fabric && (
+                        <span className="text-[10px] text-[#CCFF00] font-mono block mt-0.5">
+                          {fabric}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2">
+                      <span className="text-xs font-black text-[#CCFF00] font-kvant shrink-0">
+                        {product.priceMAD} <span className="text-[10px] text-white font-sans">{t('currency.mad')}</span>
+                      </span>
+
                       <button
                         type="button"
-                        onClick={() => onRemoveFromWishlist(product)}
-                        className="text-white/40 hover:text-red-400 transition p-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center"
+                        onClick={() => {
+                          onAddToCart(product);
+                          onRemoveFromWishlist(product);
+                        }}
+                        className="px-3 py-1.5 bg-[#CCFF00] text-black text-[11px] font-black uppercase rounded-lg hover:bg-[#B8E600] transition flex items-center gap-1 font-arabic min-h-[34px] touch-manipulation active:scale-95"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <ShoppingBag className="w-3 h-3" /> {t('wishlist.moveToBag')}
                       </button>
                     </div>
-                    <span className="text-[10px] text-[#CCFF00] font-mono block mt-0.5">
-                      {product.gsm}GSM Fleece
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2">
-                    <span className="text-xs font-black text-[#CCFF00] font-kvant">
-                      {product.priceMAD} <span className="text-[10px] text-white font-sans">{t('currency.mad')}</span>
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onAddToCart(product);
-                        onRemoveFromWishlist(product);
-                      }}
-                      className="px-3 py-1.5 bg-[#CCFF00] text-black text-[11px] font-black uppercase rounded-lg hover:bg-[#B8E600] transition flex items-center gap-1 font-arabic min-h-[34px] touch-manipulation active:scale-95"
-                    >
-                      <ShoppingBag className="w-3 h-3" /> {t('wishlist.moveToBag')}
-                    </button>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

@@ -5,6 +5,7 @@ import { GraffitiCrown } from './GraffitiEmblems';
 import { useAuth } from '../context/AuthContext';
 import { addCustomerReview, fetchAllReviews, DBReview } from '../lib/firebaseService';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 
 export const ReviewsSection: React.FC = () => {
   const { user, login } = useAuth();
@@ -16,7 +17,7 @@ export const ReviewsSection: React.FC = () => {
   const [rating, setRating] = useState<number>(5);
   const [comment, setComment] = useState<string>('');
   const [arabicComment, setArabicComment] = useState<string>('');
-  const [productPurchased, setProductPurchased] = useState<string>('PHILOSTORYA 250GSM Oversized Tee');
+  const [productPurchased, setProductPurchased] = useState<string>('PHILOSTORYA Oversized Tee');
   const [fitFeedback, setFitFeedback] = useState<string>('Perfect Boxy Fit');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -35,6 +36,8 @@ export const ReviewsSection: React.FC = () => {
     }
     load();
   }, []);
+
+  useModalBehavior(isModalOpen, () => setIsModalOpen(false));
 
   const formatReviewDate = (value: string | undefined): string => {
     if (!value) return '';
@@ -111,8 +114,9 @@ export const ReviewsSection: React.FC = () => {
           </div>
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={handleOpenModal}
-              className="px-4 py-2.5 bg-[#CCFF00] hover:bg-[#B8E600] text-black text-xs font-black uppercase rounded-xl transition shadow-lg flex items-center gap-1.5 cursor-pointer font-kvant"
+              className="px-4 py-2.5 bg-[#CCFF00] hover:bg-[#B8E600] text-black text-xs font-black uppercase rounded-xl transition shadow-lg flex items-center gap-1.5 cursor-pointer font-kvant min-h-[40px]"
             >
               <Plus className="w-4 h-4" /> {t('reviews.writeReview')}
             </button>
@@ -144,7 +148,7 @@ export const ReviewsSection: React.FC = () => {
                     ))}
                   </div>
                   <span className="text-[10px] font-black text-black bg-[#CCFF00] px-2 py-0.5 rounded uppercase font-kvant flex items-center gap-1">
-                    Customer Review
+                    {t('reviews.customerReview')}
                   </span>
                 </div>
 
@@ -170,11 +174,11 @@ export const ReviewsSection: React.FC = () => {
                     {rev.city} • {formatReviewDate(rev.date || rev.createdAt)}
                   </span>
                   <span className="text-[10px] text-white/40 block mt-0.5">
-                    Ordered: {rev.productPurchased}
+                    {t('reviews.ordered')} {rev.productPurchased}
                   </span>
                 </div>
                 <span className="text-[10px] px-2 py-1 bg-[#1F1F1F] text-white font-mono rounded-lg border border-[#2C2C2C]">
-                  {rev.fitFeedback || 'True to Size'}
+                  {rev.fitFeedback || (lang === 'ar' ? 'مقاسه مضبوط' : 'True to Size')}
                 </span>
               </div>
             </div>
@@ -183,11 +187,23 @@ export const ReviewsSection: React.FC = () => {
 
         {/* Modal for Submitting a Review */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
-            <div className="bg-[#141414] border border-[#2A2A2A] rounded-3xl p-6 sm:p-8 max-w-lg w-full text-white shadow-2xl relative">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsModalOpen(false);
+            }}
+          >
+            <div
+              className="bg-[#141414] border border-[#2A2A2A] rounded-3xl p-6 sm:p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto text-white shadow-2xl relative"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('reviews.writeReview')}
+            >
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="absolute top-5 right-5 p-2 rounded-full bg-[#202020] text-white/70 hover:text-white transition cursor-pointer"
+                className="absolute top-5 end-5 p-2 rounded-full bg-[#202020] text-white/70 hover:text-white transition cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+                aria-label={t('action.close')}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -200,17 +216,18 @@ export const ReviewsSection: React.FC = () => {
               </h3>
 
               {successMsg ? (
-                <div className="p-4 bg-[#1C1C1C] border border-[#CCFF00] rounded-2xl text-[#CCFF00] font-bold text-center">
+                <div role="status" aria-live="polite" className="p-4 bg-[#1C1C1C] border border-[#CCFF00] rounded-2xl text-[#CCFF00] font-bold text-center">
                   {successMsg}
                 </div>
               ) : (
                 <form onSubmit={handleSubmitReview} className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-white/70 font-bold mb-1">{t('reviews.form.name')}</label>
+                    <label htmlFor="review-author" className="block text-white/70 font-bold mb-1">{t('reviews.form.name')}</label>
                     <input
+                      id="review-author"
                       type="text"
                       required
-                      placeholder="e.g. Yassine B."
+                      placeholder={lang === 'ar' ? 'مثال: ياسين ب.' : 'e.g. Yassine B.'}
                       value={authorName}
                       onChange={(e) => setAuthorName(e.target.value)}
                       className="w-full p-2.5 bg-[#1C1C1C] border border-[#2C2C2C] rounded-xl text-white focus:outline-none focus:border-[#CCFF00]"
@@ -241,7 +258,9 @@ export const ReviewsSection: React.FC = () => {
                             type="button"
                             key={star}
                             onClick={() => setRating(star)}
-                            className="text-lg focus:outline-none"
+                            className="text-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCFF00] rounded p-0.5"
+                            aria-label={`${star} / 5`}
+                            aria-pressed={star === rating}
                           >
                             <Star
                               className={`w-6 h-6 cursor-pointer ${
@@ -265,11 +284,12 @@ export const ReviewsSection: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-white/70 font-bold mb-1">{t('reviews.form.reviewEn')}</label>
+                    <label htmlFor="review-comment" className="block text-white/70 font-bold mb-1">{t('reviews.form.reviewEn')}</label>
                     <textarea
+                      id="review-comment"
                       required
                       rows={3}
-                      placeholder="Share your thoughts on the GSM cotton weight, boxy cut, embroidery..."
+                      placeholder={lang === 'ar' ? 'شاركنا رأيك في جودة القماش والقصة والتطريز...' : 'Share your thoughts on the cotton weight, boxy cut, embroidery...'}
                       value={comment}
                       onChange={(e) => setComment(e.target.value)}
                       className="w-full p-2.5 bg-[#1C1C1C] border border-[#2C2C2C] rounded-xl text-white focus:outline-none focus:border-[#CCFF00]"
@@ -289,7 +309,7 @@ export const ReviewsSection: React.FC = () => {
                   </div>
 
                   {submitError && (
-                    <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-red-300 text-center">
+                    <div role="alert" className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-red-300 text-center">
                       {submitError}
                     </div>
                   )}

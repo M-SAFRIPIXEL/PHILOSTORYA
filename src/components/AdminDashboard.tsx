@@ -77,8 +77,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [promos, setPromos] = useState<DBPromoCode[]>([]);
   const [storeSettings, setStoreSettings] = useState<DBStoreSettings>({
     id: 'global',
-    announcementAr: 'طاقة بلا حدود • الدفع عند الاستلام كاش في جميع مدن المغرب • قطن فاخر 500GSM • توصيل مجاني للطلبات فوق 500 درهم',
-    announcementEn: 'NO RULES JUST ENERGY • CASH ON DELIVERY MOROCCO • 500GSM LUXURY FLEECE • FREE 24H DELIVERY OVER 500 MAD',
+    announcementAr: 'طاقة بلا حدود • الدفع عند الاستلام كاش في جميع مدن المغرب • قطن فاخر عالي الكثافة • توصيل مجاني للطلبات فوق 500 درهم',
+    announcementEn: 'NO RULES JUST ENERGY • CASH ON DELIVERY MOROCCO • PREMIUM HEAVYWEIGHT COTTON • FREE 24H DELIVERY OVER 500 MAD',
     whatsappNumber: '+212 710-960721',
     freeShippingThreshold: 500,
     isMaintenanceMode: false,

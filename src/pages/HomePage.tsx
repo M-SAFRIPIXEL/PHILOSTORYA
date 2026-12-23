@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useCart } from '../context/CartContext';
+import { useLanguage } from '../context/LanguageContext';
 import { Navbar } from '../components/Navbar';
 import { Hero } from '../components/Hero';
 import { CategoriesSection } from '../components/CategoriesSection';
@@ -53,27 +54,57 @@ export const HomePage: React.FC = () => {
   } = useCart();
 
   const navigate = useNavigate();
+  const { t } = useLanguage();
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   const handleNavigateSection = (sectionId: string) => {
     const el = document.getElementById(sectionId);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const handleSelectCategory = (_categoryKey: Category['categoryKey']) => {
-    handleNavigateSection('shop');
+  const scrollToShop = () => {
+    window.requestAnimationFrame(() => {
+      document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
-  const handleExploreCollection = (_col: Collection) => {
-    handleNavigateSection('shop');
+  const handleSelectCategory = (categoryKey: Category['categoryKey'] | string) => {
+    setSelectedCategory(categoryKey);
+    scrollToShop();
+  };
+
+  const handleViewAllProducts = () => {
+    setSelectedCategory('all');
+    scrollToShop();
+  };
+
+  const handleExploreCollection = (col: Collection) => {
+    const activeProduct = products.find((p) => col.productIds.includes(p.id) && p.inStock);
+    if (activeProduct) {
+      handleSelectCategory(activeProduct.category);
+    } else {
+      handleNavigateSection('collections');
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col font-sans selection:bg-[#CCFF00] selection:text-black">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:bg-[#CCFF00] focus:text-black focus:font-black focus:rounded-xl focus:shadow-2xl"
+      >
+        {t('a11y.skip')}
+      </a>
+
       {/* Toast Notification Popup */}
       {toastMessage && (
-        <div className="fixed bottom-20 lg:bottom-6 right-4 left-4 sm:left-auto sm:right-6 z-50 bg-[#161616] text-white px-4 sm:px-5 py-3 rounded-2xl shadow-2xl border border-[#CCFF00]/40 flex items-center gap-3 animate-fade-in text-xs sm:text-sm font-bold font-arabic">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-24 xl:bottom-6 start-4 end-4 sm:end-6 sm:start-auto z-50 max-w-[calc(100vw-2rem)] bg-[#161616] text-white px-4 sm:px-5 py-3 rounded-2xl shadow-2xl border border-[#CCFF00]/40 flex items-center gap-3 animate-fade-in text-xs sm:text-sm font-bold font-arabic"
+        >
           <div className="w-6 h-6 rounded-full bg-[#CCFF00] text-black flex items-center justify-center font-black shrink-0">
             <Check className="w-3.5 h-3.5" />
           </div>
@@ -94,21 +125,26 @@ export const HomePage: React.FC = () => {
         onNavigateSection={handleNavigateSection}
       />
 
-      <main className="flex-1 pb-24 lg:pb-0">
+      <main id="main-content" className="flex-1 pb-24 xl:pb-0">
         <Hero
           onShopNow={() => handleNavigateSection('shop')}
           onDiscoverCollection={() => handleNavigateSection('collections')}
-          onSelectCategory={handleSelectCategory}
         />
-        <CategoriesSection onSelectCategory={handleSelectCategory} />
+        <CategoriesSection
+          products={products}
+          onSelectCategory={handleSelectCategory}
+          onViewAll={handleViewAllProducts}
+        />
         <FeaturedProducts
           products={products}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
           onSelectProduct={(p) => setSelectedProduct(p)}
           onAddToCart={(p, sz, clr) => handleAddToCart(p, sz, clr, 1)}
           wishlistIds={wishlistIds}
           onToggleWishlist={handleToggleWishlist}
         />
-        <CollectionsEditorial onExploreCollection={handleExploreCollection} />
+        <CollectionsEditorial products={products} onExploreCollection={handleExploreCollection} />
         <WhyChooseUs />
         <ReviewsSection />
         <InstagramCommunity />
@@ -135,6 +171,7 @@ export const HomePage: React.FC = () => {
       {/* Modals & Drawers */}
       <ProductDetailModal
         product={selectedProduct}
+        products={products}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={(prod, sz, clr, qty) => handleAddToCart(prod, sz, clr, qty)}
         isWishlisted={selectedProduct ? wishlistIds.includes(selectedProduct.id) : false}

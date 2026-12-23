@@ -12,6 +12,9 @@ import {
 import { CartItem } from '../types';
 import { DerbLogo } from './DerbLogo';
 import { useLanguage } from '../context/LanguageContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
+import { getProductImage, getProductName } from '../lib/productDisplay';
+import { SafeImage } from './SafeImage';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -39,6 +42,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const { t, lang, dir } = useLanguage();
   const [promoInput, setPromoInput] = useState<string>('');
   const [promoMessage, setPromoMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  useModalBehavior(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -65,8 +69,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     <div
       className="fixed inset-0 z-50 overflow-hidden bg-black/85 backdrop-blur-sm flex justify-end animate-fade-in"
       dir={dir}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('cart.title')}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full sm:max-w-md bg-[#121212] h-full shadow-2xl flex flex-col border-l border-[#262626] text-white">
+      <div className="w-full sm:max-w-md bg-[#121212] h-full shadow-2xl flex flex-col border-s border-[#262626] text-white">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-[#222] flex items-center justify-between bg-[#161616] shrink-0">
           <div className="flex items-center gap-2.5">
@@ -78,11 +88,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 {t('cart.title')}
               </h2>
               <p className="text-[11px] text-[#CCFF00] font-mono">
-                {items.length} {items.length === 1 ? 'Piece' : 'Pieces'}
+                {items.length} {t('product.pcs')}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-2.5 text-white/60 hover:text-white hover:bg-[#222] rounded-full transition min-h-[44px] min-w-[44px] flex items-center justify-center"
             aria-label={t('action.close')}
@@ -134,6 +145,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </p>
               </div>
               <button
+                type="button"
                 onClick={onClose}
                 className="px-6 py-3 bg-[#CCFF00] text-black font-black text-xs uppercase rounded-xl shadow-md hover:bg-[#B8E600] transition min-h-[44px] touch-manipulation"
               >
@@ -141,30 +153,34 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </button>
             </div>
           ) : (
-            items.map((item) => (
+            items.map((item) => {
+              const itemName = getProductName(item.product, lang);
+              const itemImage = getProductImage(item.product, item.selectedColor.imageIndex);
+              return (
               <div
                 key={item.id}
                 className="flex gap-3 p-3 bg-[#181818] rounded-xl border border-[#262626] shadow-sm relative group"
               >
                 {/* Product Thumbnail */}
-                <img
-                  src={item.product.images[item.selectedColor.imageIndex] || item.product.images[0]}
-                  alt={item.product.name}
+                <SafeImage
+                  src={itemImage}
+                  alt={itemName}
                   className="w-16 h-20 sm:w-18 sm:h-22 object-cover rounded-lg bg-[#0A0A0A] flex-shrink-0"
                 />
 
                 {/* Details */}
                 <div className="flex-1 flex flex-col justify-between min-w-0">
                   <div>
-                    <div className="flex justify-between items-start">
-                      <h4 className="font-bold text-xs text-white truncate pr-2 pl-2">
-                        {lang === 'ar' ? item.product.arabicName : item.product.name}
+                    <div className="flex justify-between items-start gap-2">
+                      <h4 className="font-bold text-xs text-white truncate cursor-default flex-1 min-w-0">
+                        {itemName}
                       </h4>
                       <button
                         type="button"
                         onClick={() => onRemoveItem(item.id)}
-                        className="text-white/40 hover:text-red-400 transition p-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center"
-                        title="Remove"
+                        className="text-white/40 hover:text-red-400 transition p-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center shrink-0"
+                        title={t('action.remove')}
+                        aria-label={`${t('action.remove')} ${itemName}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -190,7 +206,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
-                        className="w-7 h-7 text-xs font-bold flex items-center justify-center hover:bg-[#222] rounded-l-lg text-white touch-manipulation min-h-[32px] min-w-[32px]"
+                        className="w-7 h-7 text-xs font-bold flex items-center justify-center hover:bg-[#222] rounded-s-lg text-white touch-manipulation min-h-[32px] min-w-[32px]"
+                        aria-label={lang === 'ar' ? `تقليل كمية ${itemName}` : `Decrease quantity of ${itemName}`}
                       >
                         -
                       </button>
@@ -198,13 +215,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <button
                         type="button"
                         onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
-                        className="w-7 h-7 text-xs font-bold flex items-center justify-center hover:bg-[#222] rounded-r-lg text-white touch-manipulation min-h-[32px] min-w-[32px]"
+                        className="w-7 h-7 text-xs font-bold flex items-center justify-center hover:bg-[#222] rounded-e-lg text-white touch-manipulation min-h-[32px] min-w-[32px]"
+                        aria-label={lang === 'ar' ? `زيادة كمية ${itemName}` : `Increase quantity of ${itemName}`}
                       >
                         +
                       </button>
                     </div>
 
-                    <div className="text-right">
+                    <div className="text-end">
                       <span className="text-xs font-black text-[#CCFF00] font-kvant">
                         {item.product.priceMAD * item.quantity}{' '}
                         <span className="text-[10px] text-white">{t('currency.mad')}</span>
@@ -213,7 +231,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -223,13 +242,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             {/* Promo Code Form */}
             <form onSubmit={handleApplyPromoCode} className="flex gap-2">
               <div className="relative flex-1">
-                <Tag className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Tag className="w-3.5 h-3.5 text-white/40 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <label htmlFor="cart-promo-code" className="sr-only">
+                  {t('cart.promoPlaceholder')}
+                </label>
                 <input
+                  id="cart-promo-code"
                   type="text"
                   placeholder={t('cart.promoPlaceholder')}
                   value={promoInput}
                   onChange={(e) => setPromoInput(e.target.value)}
-                  className="w-full pl-8 pr-2 py-2 text-xs bg-[#1F1F1F] border border-[#2E2E2E] rounded-lg uppercase font-bold text-white focus:outline-[#CCFF00] min-h-[40px]"
+                  className="w-full ps-8 pe-2 py-2 text-xs bg-[#1F1F1F] border border-[#2E2E2E] rounded-lg uppercase font-bold text-white focus:outline-[#CCFF00] min-h-[40px]"
                 />
               </div>
               <button
